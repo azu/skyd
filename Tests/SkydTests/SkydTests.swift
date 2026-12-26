@@ -20,13 +20,13 @@ private final class Fake: Driver {
         if !observations.isEmpty { value = observations.removeFirst() }
         return value
     }
-    func press(_ action: Action, expected: Observation) -> Bool {
+    func press(_ action: Action, expected: Observation, automatic: Bool) -> Bool {
+        if automatic { #expect(action == .mute && expected.phase == .listening) }
         actions.append(action)
         if !fail {
             switch action {
             case .start: value.phase = .listening
             case .mute: value.phase = .taskOnly
-            case .finish: value.phase = .off
             }
         }
         return true
@@ -48,8 +48,8 @@ private final class Fake: Driver {
     #expect(d.advance(1).remaining == 120)
     #expect(d.advance(119).remaining == 1)
     #expect(d.actions.isEmpty)
-    #expect(d.advance(1).sample.phase == .off)
-    #expect(d.actions == [.finish])
+    #expect(d.advance(1).sample.phase == .taskOnly)
+    #expect(d.actions == [.mute])
     #expect(d.now == 128)
 }
 
@@ -59,10 +59,10 @@ private final class Fake: Driver {
     #expect(d.monitor.run().remaining == 12)
     d.advance(6)
     #expect(d.monitor.run(.on).remaining == 6)
-    #expect(d.advance(6).sample.phase == .off)
-    #expect(d.actions == [.finish])
+    #expect(d.advance(6).sample.phase == .taskOnly)
+    #expect(d.actions == [.mute])
     #expect(d.monitor.run(.off).ok)
-    #expect(d.actions == [.finish])
+    #expect(d.actions == [.mute])
 }
 
 @Test func renewedActivityRestoresBorder() {
@@ -135,10 +135,10 @@ private final class Fake: Driver {
     #expect(d.actions.isEmpty)
     let report = d.monitor.run()
     #expect(!report.ok && report.sample.phase == .listening)
-    #expect(d.actions == [.finish])
+    #expect(d.actions == [.mute])
     #expect(!d.monitor.run(.off).ok)
     #expect(!Phase.unknown.confirms(.mute))
-    #expect(!Phase.taskOnly.confirms(.finish))
+    #expect(Phase.taskOnly.confirms(.mute))
 }
 
 @Test func indicatorsRequirePositiveEvidence() {
@@ -268,7 +268,7 @@ private final class Fake: Driver {
     #expect(d.monitor.run().remaining == 45)
     #expect(d.advance(44).remaining == 1)
     #expect(d.actions.isEmpty)
-    #expect(d.advance(1).sample.phase == .off)
+    #expect(d.advance(1).sample.phase == .taskOnly)
 }
 
 @Test func hidingSecondsOnlyAffectsTheListeningLabel() {
@@ -283,8 +283,8 @@ private final class Fake: Driver {
     #expect(report.message.contains("remaining=103"))
     #expect(d.advance(102).remaining == 1)
     #expect(d.actions.isEmpty)
-    #expect(d.advance(1).sample.phase == .off)
-    #expect(d.actions == [.finish])
+    #expect(d.advance(1).sample.phase == .taskOnly)
+    #expect(d.actions == [.mute])
 }
 
 @Test func wakeErrorsExcludePrivateDetails() {
@@ -294,4 +294,18 @@ private final class Fake: Driver {
             "stage=recognition locale=ja-JP domain=kAFAssistantErrorDomain code=1110 retry=2s")
     #expect(Wake.Failure.microphone.message(NSError(domain: "NSOSStatusErrorDomain", code: -50), locale: "en-US") ==
             "stage=microphone locale=en-US domain=NSOSStatusErrorDomain code=-50 retry=5s")
+}
+
+@Test func disabledDictationShowsSettingsAndSlowsRetries() {
+    let error = NSError(domain: "kLSRErrorDomain", code: 201)
+    let failure = Wake.Failure.speech(error)
+    #expect(failure.hint == "音声入力とSiriの設定を確認")
+    #expect(failure.delay == 30)
+    #expect(failure.message(error, locale: "en-US").hasSuffix("code=201 retry=30s"))
+    for phase in [Phase.off, .listening] {
+        let report = Report(sample: Observation(phase: phase))
+        #expect(Display.make(report, wake: false, issue: failure.hint).detail == failure.hint)
+    }
+    #expect(Wake.Failure.speech(NSError(domain: "Other", code: 201)) == .recognition)
+    #expect(Wake.Failure.speech(NSError(domain: "kLSRErrorDomain", code: 301)) == .recognition)
 }

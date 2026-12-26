@@ -5,21 +5,39 @@ import OSLog
 final class Wake {
     private static let logger = Logger(subsystem: "com.github.azu.skyd", category: "Wake")
 
-    enum Failure: String {
-        case microphone, recognition
+    enum Failure {
+        case microphone, recognition, settings
 
-        var delay: Int { self == .microphone ? 5 : 2 }
+        static func speech(_ error: NSError) -> Self {
+            error.domain == "kLSRErrorDomain" && error.code == 201 ? .settings : .recognition
+        }
+
+        var delay: Int {
+            switch self {
+            case .microphone: return 5
+            case .recognition: return 2
+            case .settings: return 30
+            }
+        }
+
+        var hint: String {
+            switch self {
+            case .microphone: return "マイクを開始できません"
+            case .recognition: return "合言葉の認識を再試行します"
+            case .settings: return "音声入力とSiriの設定を確認"
+            }
+        }
 
         func message(_ error: NSError, locale: String) -> String {
             // Error descriptions and userInfo can contain user input.
-            "stage=\(rawValue) locale=\(locale) domain=\(error.domain) code=\(error.code) retry=\(delay)s"
+            "stage=\(self == .microphone ? "microphone" : "recognition") locale=\(locale) domain=\(error.domain) code=\(error.code) retry=\(delay)s"
         }
     }
 
     private func failed(_ stage: Failure, error: Error, locale: String) {
         stop()
         retry = Date().addingTimeInterval(TimeInterval(stage.delay))
-        issue = stage == .microphone ? "マイクを開始できません" : "合言葉の認識を再試行します"
+        issue = stage.hint
         let message = stage.message(error as NSError, locale: locale)
         Self.logger.error("\(message, privacy: .public)")
     }
@@ -106,7 +124,7 @@ final class Wake {
                     self.retry = Date().addingTimeInterval(2)
                     self.trigger(target.command)
                 } else if let error {
-                    self.failed(.recognition, error: error, locale: locale)
+                    self.failed(.speech(error as NSError), error: error, locale: locale)
                 } else if result?.isFinal == true {
                     self.stop()
                     self.retry = Date().addingTimeInterval(2)

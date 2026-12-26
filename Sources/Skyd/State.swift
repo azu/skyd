@@ -1,7 +1,7 @@
 import Foundation
 
 enum Command: String { case on, off, status }
-enum Action: String { case start = "Start Voice", mute = "Stop Voice", finish = "Stop Skydive" }
+enum Action { case start, mute }
 enum Phase: String {
     case closed, off, taskOnly, listening, working, unverified, unknown
     var voice: Bool? {
@@ -22,7 +22,6 @@ enum Phase: String {
         switch action {
         case .start: return voice == true
         case .mute: return voice == false
-        case .finish: return task == false && voice == false
         }
     }
 }
@@ -99,7 +98,7 @@ protocol Driver {
     var trusted: Bool { get }
     func observe() -> Observation
     func launch() -> Bool
-    func press(_ action: Action, expected: Observation) -> Bool
+    func press(_ action: Action, expected: Observation, automatic: Bool) -> Bool
 }
 
 // Accessed only by the control queue. Use an injected clock for deterministic tests.
@@ -123,8 +122,8 @@ final class Supervisor {
         return Report(sample: value, remaining: left, deadline: timer.deadline)
     }
 
-    private func perform(_ action: Action, _ sample: Observation) -> Report {
-        let sent = driver.press(action, expected: sample)
+    private func perform(_ action: Action, _ sample: Observation, automatic: Bool = false) -> Report {
+        let sent = driver.press(action, expected: sample, automatic: automatic)
         var result = driver.observe()
         let end = now() + 4
         while sent && !result.phase.confirms(action) && now() < end {
@@ -132,7 +131,7 @@ final class Supervisor {
             result = driver.observe()
         }
         if result.phase.confirms(action) { return read(result) }
-        if !sent && action == .finish && result != sample { return read(result) }
+        if !sent && automatic && result != sample { return read(result) }
         var report = read(result)
         report.error = action == .start ? "音声開始を確認できません" : "停止を確認できません"
         return report
@@ -163,7 +162,7 @@ final class Supervisor {
             let fresh = driver.observe()
             report = read(fresh)
             if report.remaining == 0 {
-                report = perform(.finish, fresh)
+                report = perform(.mute, fresh, automatic: true)
                 failure = report.error
                 if failure != nil {
                     timer = Countdown()

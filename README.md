@@ -1,6 +1,6 @@
 # Skyd
 
-Mac mini で ChatGPT の Skydive を呼び出し、音声待機が続いたら自動でタスクを終了する非公式の常駐 Mac アプリです。初期設定では、最後の操作を終えてから120秒で停止します。
+Mac mini で ChatGPT の Skydive を呼び出し、音声待機が続いたら自動で音声だけを止める非公式の常駐 Mac アプリです。初期設定では、最後の操作を終えてから120秒で停止します。
 
 ![Skyd の表示例。上段は受付開始と残り48秒、下段は操作再開と合言葉待ち](docs/images/skyd-states.png)
 
@@ -85,20 +85,26 @@ Apple Development または Developer ID Application の同じ証明書を使い
 | 状態を確認 | メニュー | なし | status |
 
 - **手動停止**では実行中の検索などは続きます。音声 OFF になれば、自動停止のカウントは破棄します。
-- **自動停止**では、音声 ON のまま待機が続いたときにタスクごと終了します。Skydive 本体から始めた音声も対象です。Skydive アプリは終了しません。
+- **自動停止**では、音声 ON のまま待機が続いたときに手動と同じ「音声を停止」（Stop Voice）を実行します。進行中のタスクはそのまま続きます。Skydive 本体から始めた音声も対象です。Skydive アプリは終了しません。
 - **合言葉**は初期無効です。「合言葉で起動・音声停止」を有効にすると、マイクと音声認識の許可を求めます。起動語は英語か日本語で変更できます。終了語は英語の goodbye sky です。英語は en-US、日本語は ja-JP の[端末内認識](https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition)が必要です。
 - 合言葉を有効にすると、音声 OFF でも Skyd がマイクを使います。「合言葉待ち」は Skydive が指示を聞いている状態とは異なります。動画の音声でも合言葉や指示が認識されることがあります。Mac mini のスリープ中には聞き取れません。
 - **停止保留**は音声 ON で待機を判定できない状態です。**確認不能**は音声状態も読み取れない状態です。放置せず Skydive 本体を確認してください。アプリを終了すると監視も終了します。
 
 ### 合言葉の認識エラーを調べる
 
-「合言葉の認識を再試行します」と表示されたら、Skyd を動かしている Mac で直近10分のログを確認します。
+**「音声入力とSiriの設定を確認」と表示されたら**、マイクと音声認識の許可に加えて、次の設定を確認してください。
+
+1. 「システム設定」→「キーボード」→「[音声入力](https://support.apple.com/ja-jp/guide/mac-help/mh40584/27/mac/27)」をオンにします。標準の合言葉を使う場合は、英語（米国）で音声入力できるか確認します。
+2. すでにオンの場合は「システム設定」で Siri が有効か確認します。
+3. Skyd は約30秒後に再試行します。音声 OFF なら「合言葉待ち」に戻ることを確認します。
+
+設定を変えても直らない場合や「合言葉の認識を再試行します」と表示された場合は、Skyd を動かしている Mac で直近10分のログを確認します。
 
 ```sh
 /usr/bin/log show --last 10m --style compact --predicate 'subsystem == "com.github.azu.skyd" AND category == "Wake"'
 ```
 
-`recognition` は音声認識、`microphone` はマイク起動の失敗です。`domain` と `code` を [Apple のエラー一覧](https://developer.apple.com/documentation/speech/sfspeechrecognitiontask/error)と照合できます。たとえば `kAFAssistantErrorDomain` の `1110` は音声を認識できなかったことを示します。Skyd は音声や認識した文、合言葉をログに残しません。
+`recognition` は音声認識、`microphone` はマイク起動の失敗です。`domain` と `code` を [Apple のエラー一覧](https://developer.apple.com/documentation/speech/sfspeechrecognitiontask/error)と照合できます。`kLSRErrorDomain` の `201` は Siri または音声入力が無効な場合、`kAFAssistantErrorDomain` の `1110` は音声を認識できなかったことを示します。Skyd は音声や認識した文、合言葉をログに残しません。
 
 ## MacBook のショートカットから実行
 
@@ -126,7 +132,7 @@ Skydive の Session メニューとランチャーの待機表示に依存して
 
 初回は受付時間を短く設定して、次の順で確認します。
 
-1. on で「起動中」から緑の「受付中」に変わり、無言のまま指定時間を過ぎると status が `voice=off task=off` になる。
+1. on で「起動中」から緑の「受付中」に変わり、無言のまま指定時間を過ぎると status が `voice=off` になる。タスクが続いていれば `task=active` と表示される。
 2. 待機中に別の指示を出すと外枠が戻り、次の待機から指定秒数を数え直す。
 3. 作業の途中で off または goodbye sky を使うと `voice=off` になり、進行中のタスクには終了指示が送られない。
 4. 署名したアプリを更新し、操作権限と受付時間の設定が維持されているかを確認する。

@@ -216,7 +216,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return nil
     }
     @objc func editLimit() {
-        if let value = edit("受付時間（秒）", hint: "受付がこの時間続くとタスクを終了します。1〜3600 の整数を入力してください。", value: String(limit),
+        if let value = edit("受付時間（秒）", hint: "受付がこの時間続くと音声だけを止めます。1〜3600 の整数を入力してください。", value: String(limit),
                             validate: { (1...3600).contains(Int($0) ?? 0) }) {
             settings.set(Int(value), forKey: "seconds")
             tick()

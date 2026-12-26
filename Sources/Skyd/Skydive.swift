@@ -115,15 +115,16 @@ final class Skydive: Driver {
               let menu = bar.children.first(where: { ["Session", "セッション"].contains($0.title) })?.children.first
         else { return unknown("Session メニューを確認できません") }
         var actions = [Action: AXUIElement]()
+        var taskActive: Bool?
         for item in menu.children {
             switch item.title {
             case "Start Voice", "音声を開始": actions[.start] = item
             case "Stop Voice", "音声を停止": actions[.mute] = item
-            case "Stop Skydive", "Skydive を停止", "Skydiveを停止": actions[.finish] = item
+            case "Stop Skydive", "Skydive を停止", "Skydiveを停止": taskActive = item.enabled
             default: break
             }
         }
-        guard let active = actions[.finish]?.enabled else { return unknown("タスク状態を確認できません") }
+        guard let active = taskActive else { return unknown("タスク状態を確認できません") }
         if actions[.start] != nil && actions[.mute] == nil {
             return (Observation(phase: active ? .taskOnly : .off, pid: pid), actions)
         }
@@ -139,14 +140,14 @@ final class Skydive: Driver {
 
     func observe() -> Observation { snapshot().0 }
 
-    func press(_ action: Action, expected: Observation) -> Bool {
+    func press(_ action: Action, expected: Observation, automatic: Bool) -> Bool {
         let (current, items) = snapshot()
         guard current.pid == expected.pid, let item = items[action], item.enabled == true else { return false }
         switch action {
         case .start: guard current.phase.voice == false else { return false }
         case .mute: guard current.phase.voice == true else { return false }
-        case .finish: guard current == expected, current.phase == .listening else { return false }
         }
+        if automatic && (current != expected || current.phase != .listening) { return false }
         return AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
     }
 }
