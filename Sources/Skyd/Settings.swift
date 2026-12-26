@@ -86,7 +86,7 @@ private struct SettingsView: View {
     @AppStorage("seconds") private var seconds = Countdown.defaultSeconds
     @AppStorage("phrase") private var phrase = "hey sky"
     @AppStorage("stopPhrase") private var stopPhrase = WakePhrase.defaultStop
-    @AppStorage("wake") private var wake = false
+    @ObservedObject var permissions: WakePermissions
     @AppStorage("cornerStyle") private var style = CornerStyle.card
     @AppStorage("edges") private var edges = true
     @AppStorage("cardCorner") private var corner = CardCorner.topRight
@@ -123,8 +123,13 @@ private struct SettingsView: View {
 
             Section {
                 Toggle("合言葉で起動・音声停止", isOn: Binding(
-                    get: { wake }, set: { value in if value != wake { app.toggleWake() } }
-                ))
+                    get: { permissions.enabled }, set: { value in if value != permissions.enabled { app.toggleWake() } }
+                )).disabled(permissions.requesting)
+                if permissions.requesting {
+                    Text("許可を確認中…")
+                } else if let link = permissions.access.settingsLink {
+                    Button(link.title) { app.openWakeSettings() }
+                }
                 LabeledContent("起動の合言葉") {
                     Button { app.editPhrase() } label: {
                         Text(phrase + "…").lineLimit(1).frame(maxWidth: 220, alignment: .trailing)
@@ -170,7 +175,7 @@ private struct SettingsView: View {
 extension App {
     @objc func showSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(app: self)))
+            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(app: self, permissions: wakePermissions)))
             window.title = "Skyd の設定"
             window.styleMask = [.titled, .closable, .resizable]
             window.isReleasedWhenClosed = false

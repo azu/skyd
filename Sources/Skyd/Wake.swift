@@ -55,12 +55,6 @@ final class Wake {
 
     init(trigger: @escaping (WakePhrase) -> Void) { self.trigger = trigger }
 
-    func requestPermissions() {
-        AVCaptureDevice.requestAccess(for: .audio) { granted in
-            if granted { SFSpeechRecognizer.requestAuthorization { _ in } }
-        }
-    }
-
     func stop() {
         generation += 1
         engine?.stop()

@@ -20,6 +20,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let supervisor = Supervisor(Skydive())
     let queue = DispatchQueue(label: "skyd.control")
     @MainActor lazy var updater = AppUpdater()
+    let wakePermissions = WakePermissions()
     let remote = Remote()
     lazy var wake = Wake { [weak self] target in
         if target.remote { self?.remote.send(target.command) }
@@ -113,7 +114,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func refresh() {
         let authorized = AXIsProcessTrusted()
-        let listen = settings.bool(forKey: "wake") && authorized && outstanding == 0
+        wakePermissions.sync()
+        let listen = wakePermissions.enabled && authorized && outstanding == 0
         let targets = WakePhrase.targets(report.sample.phase, start: phrase, stop: stopPhrase, remote: remote.canSend ? remote.config : nil)
         wake.update(targets: listen ? targets : [])
         render()
@@ -174,7 +176,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else if !remote.message.isEmpty { item(remote.message) }
         item("受付時間　\(limit) 秒…", #selector(editLimit))
         menu.addItem(.separator())
-        item("合言葉で起動・音声停止", #selector(toggleWake), settings.bool(forKey: "wake"))
+        wakePermissions.sync()
+        item("合言葉で起動・音声停止", wakePermissions.requesting ? nil : #selector(toggleWake), wakePermissions.enabled)
+        if wakePermissions.requesting {
+            item("許可を確認中…")
+        } else if let link = wakePermissions.access.settingsLink {
+            item(link.title, #selector(openWakeSettings))
+        }
         item("起動「\(phrase)」を変更…", #selector(editPhrase))
         item("音声停止「\(stopPhrase)」を変更…", #selector(editStopPhrase))
         menu.addItem(.separator())
@@ -214,7 +222,6 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func startVoice() { submit(.on) }
     @objc func stopVoice() { submit(.off) }
     @objc func quit() { NSApp.terminate(nil) }
-    func toggle(_ key: String) { settings.set(!settings.bool(forKey: key), forKey: key); refresh() }
     @objc func selectStyle(_ sender: NSMenuItem) {
         guard let value = sender.representedObject as? String, let style = CornerStyle(rawValue: value) else { return }
         settings.set(style.rawValue, forKey: "cornerStyle")
@@ -226,8 +233,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         render()
     }
     @objc func toggleWake() {
-        if !settings.bool(forKey: "wake") { wake.requestPermissions() }
-        toggle("wake")
+        wakePermissions.toggle(refresh: refresh, openSettings: openWakeSettings)
+    }
+    @objc func openWakeSettings() {
+        guard let link = wakePermissions.access.settingsLink,
+              let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(link.pane)") else { return }
+        NSWorkspace.shared.open(url)
     }
     @objc func toggleLogin() {
         do {

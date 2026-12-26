@@ -100,7 +100,7 @@ Under 設定… → キーボードショートカット (Keyboard Shortcuts), c
 
 ## Start and stop by voice
 
-Turn on 合言葉で起動・音声停止 (Use Wake Phrases) in the menu and grant microphone and speech recognition permissions. Wake phrases are off by default.
+Turn on 合言葉で起動・音声停止 (Use Wake Phrases) in the menu and grant microphone and speech recognition permissions. Wake phrases are off by default. The checkmark appears only after both permissions are granted. If you denied or revoked access, use マイクのアクセスを許可… (Microphone) or 音声認識を許可… (Speech Recognition) in the menu or settings, grant access in System Settings, then turn wake phrases on again.
 
 | Action | Phrase | Default shortcut | Remote command |
 | --- | --- | --- | --- |
