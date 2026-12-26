@@ -21,6 +21,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     lazy var wake = Wake { [weak self] in self?.submit($0) }
     var report = Report(sample: Observation(phase: .unknown, note: "確認中"))
     var startup = Startup()
+    var settingsWindow: NSWindow?
     var displayTimer: Timer?
     var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
     var outstanding = 0
@@ -33,7 +34,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var phrase: String { settings.string(forKey: "phrase") ?? "hey sky" }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        settings.register(defaults: ["seconds": Countdown.defaultSeconds, "phrase": "hey sky", "edges": true, "showSeconds": true])
+        settings.register(defaults: ["seconds": Countdown.defaultSeconds, "phrase": "hey sky"])
+        DisplayOption.register(in: settings)
         status.button?.image = NSImage(systemSymbolName: "mic.circle", accessibilityDescription: "Skyd")
         let menu = NSMenu()
         menu.delegate = self
@@ -131,7 +133,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                   starting: startup.visible(at: time) && authorized,
                                   showSeconds: settings.bool(forKey: "showSeconds"))
         overlay.draw(visual, deadline: visual.seconds == nil ? nil : current.deadline, limit: limit, large: settings.bool(forKey: "large"),
-                     bottom: settings.bool(forKey: "bottom"), edges: settings.bool(forKey: "edges"))
+                     bottom: settings.bool(forKey: "bottom"), edges: settings.bool(forKey: "edges"),
+                     showCard: settings.bool(forKey: "showCard"))
         status.button?.image = NSImage(systemSymbolName: visual.symbol, accessibilityDescription: visual.title)
         status.button?.toolTip = visual.title + "  " + visual.detail
     }
@@ -157,12 +160,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item("起動「\(phrase)」を変更…", #selector(editPhrase))
         item("音声停止「goodbye sky」")
         menu.addItem(.separator())
-        item("受付中の残り秒数を表示", #selector(toggleSeconds), settings.bool(forKey: "showSeconds"))
-        item("外枠で残り時間を表示", #selector(toggleEdges), settings.bool(forKey: "edges"))
-        item("大きく表示", #selector(toggleSize), settings.bool(forKey: "large"))
-        item("右下に表示", #selector(toggleCorner), settings.bool(forKey: "bottom"))
+        for option in DisplayOption.allCases {
+            item(option.title, #selector(toggleDisplay(_:)), settings.bool(forKey: option.rawValue))
+            menu.items.last?.representedObject = option.rawValue
+        }
         menu.addItem(.separator())
         item("ログイン時に起動", #selector(toggleLogin), SMAppService.mainApp.status == .enabled)
+        item("設定…", #selector(showSettings))
+        menu.items.last?.keyEquivalent = ","
         item("Skyd を終了", #selector(quit))
     }
 
@@ -178,10 +183,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func stopVoice() { submit(.off) }
     @objc func quit() { NSApp.terminate(nil) }
     func toggle(_ key: String) { settings.set(!settings.bool(forKey: key), forKey: key); refresh() }
-    @objc func toggleSeconds() { toggle("showSeconds") }
-    @objc func toggleEdges() { toggle("edges") }
-    @objc func toggleSize() { toggle("large") }
-    @objc func toggleCorner() { toggle("bottom") }
+    @objc func toggleDisplay(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? String, let option = DisplayOption(rawValue: key) else { return }
+        settings.set(!settings.bool(forKey: option.rawValue), forKey: option.rawValue)
+        render()
+    }
     @objc func toggleWake() {
         if !settings.bool(forKey: "wake") { wake.requestPermissions() }
         toggle("wake")

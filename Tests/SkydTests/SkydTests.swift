@@ -309,3 +309,22 @@ private final class Fake: Driver {
     #expect(Wake.Failure.speech(NSError(domain: "Other", code: 201)) == .recognition)
     #expect(Wake.Failure.speech(NSError(domain: "kLSRErrorDomain", code: 301)) == .recognition)
 }
+
+@Test func displayPreferencesPreserveCardAndBorderIndependently() throws {
+    let name = "SkydTests." + UUID().uuidString
+    let settings = try #require(UserDefaults(suiteName: name))
+    defer { settings.removePersistentDomain(forName: name) }
+    DisplayOption.register(in: settings)
+    #expect(settings.bool(forKey: "showCard"))
+    #expect(settings.bool(forKey: "edges"))
+    settings.set(false, forKey: "showCard")
+    settings.set(true, forKey: "bottom")
+    let restored = try #require(UserDefaults(suiteName: name))
+    DisplayOption.register(in: restored)
+    #expect(!restored.bool(forKey: "showCard"))
+    #expect(restored.bool(forKey: "edges"))
+    #expect(restored.bool(forKey: "bottom"))
+    restored.set(false, forKey: "edges")
+    restored.set(true, forKey: "showCard")
+    #expect(!restored.bool(forKey: "edges"))
+}

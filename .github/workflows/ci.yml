@@ -60,9 +60,42 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-  release:
+  sign:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: build
+    environment: release-signing
+    runs-on: macos-26
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.signed.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: dist/ci
+      - name: Sign the verified app with the pinned release certificate
+        env:
+          CODE_SIGN_P12_BASE64: ${{ secrets.CODE_SIGN_P12_BASE64 }}
+          CODE_SIGN_P12_PASSWORD: ${{ secrets.CODE_SIGN_P12_PASSWORD }}
+        run: bash scripts/package-release.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: signed
+        with:
+          name: Skyd-release-${{ github.run_attempt }}
+          path: |
+            dist/release/Skyd.zip
+            dist/release/Skyd.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: [build, sign]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -71,7 +104,7 @@ jobs:
       - name: Fetch this build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ needs.build.outputs.artifact }}
+          artifact-ids: ${{ needs.sign.outputs.artifact }}
           merge-multiple: true
           path: artifacts
       - name: Check ZIP integrity
@@ -102,4 +135,4 @@ jobs:
           gh release create "$tag" Skyd.zip Skyd.zip.sha256 \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             "${flags[@]}" --title "Skyd $tag" \
-            --notes "Skydive の音声操作と待機時間を管理する macOS 26 以降の Apple Silicon 向けアプリです。Skyd.zip に Skyd.app を収録しています。一時署名・未公証のため、初回起動が制限されたり、更新後に権限の再許可が必要になったりする場合があります。対象コミット $GITHUB_SHA"
+            --notes "Skydive の音声操作と待機時間を管理する macOS 26 以降の Apple Silicon 向けアプリです。Skyd.zip に Skyd.app を収録しています。固定の自己署名・未公証版です。初回起動が制限される場合があります。v0.1.2 以前からの移行時は権限を再確認してください。対象コミット $GITHUB_SHA"

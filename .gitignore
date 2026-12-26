@@ -2,3 +2,5 @@
 /.build/
 /.swiftpm/
 /dist/
+/.release-signing/
+/.release-signing.staging.*/

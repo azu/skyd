@@ -20,7 +20,7 @@ GitHub Actions は同じ実行内で[成果物をジョブ間で共有](https://
 
 [macos-26 の arm64 ランナー](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)でテストと仕様検査を行う。既存ビルドの ci モードで出力を dist/ci に分離し、通常のアプリと同じ識別子で一時署名する。ditto で ZIP を作り、展開後のアプリ名、識別子、実行権限、アーキテクチャと署名を検査する。
 
-リリース用ジョブは、ビルド側が返した成果物 ID で ZIP と SHA-256 ファイルを取得する。チェックサムを再確認してから [GitHub CLI](https://cli.github.com/manual/gh_release_create) でリリースを作る。既定の draft では --draft と --prerelease を指定し、publish の場合だけ通常リリースを公開する。未知の値は拒否する。
+署名用ジョブは main の手動実行のみで動く。検査済み ZIP を照合して展開し、固定証明書で再署名する。再圧縮後に署名、識別子、バージョンを確認する。リリース用ジョブは、署名側が返した成果物 ID で ZIP と SHA-256 ファイルを取得する。チェックサムを再確認してから [GitHub CLI](https://cli.github.com/manual/gh_release_create) でリリースを作る。既定の draft では --draft と --prerelease を指定し、publish の場合だけ通常リリースを公開する。未知の値は拒否する。
 
 ## アーキテクチャ・シーケンス図
 
@@ -32,7 +32,8 @@ sequenceDiagram
     participant R as GitHub Releases
     CI->>A: 検査済み ZIP と SHA-256
     opt main から手動実行した場合
-        D->>A: 成果物 ID を指定して取得
+        CI->>A: 署名後の ZIP と SHA-256 を別の成果物として保存
+        D->>A: 署名後の成果物 ID を指定して取得
         D->>D: SHA-256 を再確認
         D->>R: 同じ ZIP と SHA-256 を添付して下書き作成または公開
     end
@@ -48,11 +49,11 @@ sequenceDiagram
 
 ## 外部サービスとの連携方式
 
-GitHub Actions の成果物保存と GitHub Releases のみを使う。macOS の署名コマンドに一時署名を明示し、キーチェーンの署名 ID を参照しない。
+GitHub Actions の成果物保存と GitHub Releases のみを使う。通常の検査では一時署名を使う。配布では release-signing 環境を main ブランチだけに制限し、署名ステップだけに P12 とパスワードを渡す。証明書の SHA-256 を config/release-signing.json と照合し、一時キーチェーンでコード署名だけを信頼する。処理後は信頼設定とキーチェーンを削除する。
 
 ## データの取り扱い設計
 
-ビルド出力から配布用の2ファイルだけを保存する。リリースの説明にはコミットと一時署名の制約を記載する。
+ビルド出力から配布用の2ファイルだけを保存する。リリースの説明にはコミットと自己署名の制約を記載する。
 
 ## 認証認可に関する特記事項
 

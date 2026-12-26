@@ -18,7 +18,9 @@ Skyd is an unofficial Mac menu bar app for ChatGPT’s Skydive. Start voice inpu
 2. Unzip **Skyd.zip** from the [latest release](https://github.com/azu/skyd/releases/latest). Move `Skyd.app` to the Applications folder in your home directory (`~/Applications`) and open it. If you’re updating, quit Skyd and move the old copy aside first.
 3. Open **Skyd → アクセシビリティを許可…** (Allow Accessibility) in the menu bar. Grant Skyd permission to control Skydive. To start Skyd automatically, turn on ログイン時に起動 (Launch at Login).
 
-The release uses an ad hoc signature and has not been notarized. If macOS blocks it, see [Apple’s guide to opening apps safely](https://support.apple.com/en-us/102445). You may need to grant permissions again after an update.
+**When updating**, quit Skyd and install the new app at the same path. Starting with v0.2.0, releases use a fixed self-signed certificate. You do not need to import a certificate or sign the app on your Mac mini. When switching from v0.1.2 or earlier or from a local build, check Accessibility, Microphone, and Speech Recognition permissions. macOS decides whether permissions carry over.
+
+The app is not notarized. If macOS blocks it, see [Apple’s guide to opening apps safely](https://support.apple.com/en-us/102445).
 
 <details>
 <summary>Verify and install the ZIP in Terminal</summary>
@@ -53,7 +55,26 @@ For step 2, save `Skyd.zip` and `Skyd.zip.sha256` from the same release to `~/Do
 
 When the countdown expires, Skyd uses the same Stop Voice action. This also works if you started voice input directly in Skydive. Quitting Skyd stops monitoring.
 
-Change 受付時間 (Listening Time) in the menu bar to any value from 1 to 3,600 seconds. Try 10 seconds for a quick test. The indicator starts in the upper-right corner of your main display. You can enlarge it (大きく表示), move it to the bottom right (右下に表示), or toggle the seconds (受付中の残り秒数を表示) and border (外枠で残り時間を表示) independently. These options leave the timer unchanged.
+To try auto-stop, set 受付時間 (Listening Time) to 10 seconds in the menu bar and wait while the indicator is green.
+
+## Settings
+
+Open **Skyd → 設定…** (Settings) from the menu bar. Changes made directly in the menu also appear here.
+
+- **Keep only the border** by turning off the status card and leaving the border on.
+- **Hide all overlays** by turning both off. Auto-stop keeps working. Check the menu bar for status and warnings.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| ステータスカードを表示 (Status Card) | On | Hides the corner card when off, including warnings. |
+| 受付中の残り秒数を表示 (Seconds Remaining) | On | Shows the countdown digits on the card while listening. |
+| 外枠で残り時間を表示 (Screen Border) | On | Shows the status color and time remaining around the screen. |
+| 大きく表示 (Large Display) | Off | Enlarges the card and thickens the border. |
+| 右下に表示 (Bottom Right) | Off | Moves the card from the upper right to the lower right of the main display. |
+| 受付時間 (Listening Time) | 120 seconds | Sets the idle interval before voice input stops, from 1 to 3,600 seconds. |
+| 合言葉で起動・音声停止 (Use Wake Phrases) | Off | Listens for the start phrase even when voice input is off. |
+| 起動の合言葉 (Start Phrase) | hey sky | Accepts up to 50 characters in English or Japanese. The stop phrase is always “goodbye sky.” |
+| ログイン時に起動 (Launch at Login) | Off | Starts Skyd when you log in. |
 
 ## Start and stop by voice
 
@@ -127,7 +148,7 @@ security find-identity -v -p codesigning
 
 Keep using the same Apple Development or Developer ID Application certificate. If you have several, run `SKYD_SIGN_IDENTITY="certificate hash" ./bin/build install` each time. For a local self-signed certificate, use Keychain Access, select Code Signing, name it `Skyd Local`, and verify that it appears as a valid identity. Keep certificates and private keys out of the repository.
 
-**Switching from an ad hoc build** — Quit Skyd, choose a persistent identity, and run `./bin/build install`. If an ad hoc copy blocks installation, move it aside and rerun the command. Use `~/Applications/Skyd.app` from then on. Grant Accessibility access to the new app and check microphone and speech recognition permissions if you use wake phrases.
+**Switching from a release to a local build** — Quit Skyd, move the release copy aside, and run `./bin/build install`. Check Accessibility, Microphone, and Speech Recognition permissions after changing signing identities.
 
 Quit Skyd before updating. Keep the same location and bundle ID. The build script refuses to overwrite an app with different [signing requirements](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements). macOS ultimately decides whether permissions carry over.
 
@@ -139,21 +160,21 @@ To test without a certificate, run `./bin/build preview`. It creates `dist/SkydP
 
 [Skyd CI](.github/workflows/ci.yml) builds **Skyd.app** for Apple silicon and macOS 26 or later. It uses the regular app’s settings and SSH commands. The local SkydPreview.app has a separate identity.
 
-The CI build is ad hoc signed and has not been notarized. [macOS may block it](https://support.apple.com/en-us/102445) or require new permissions on update. Keep it separate from your regular installation.
+Pull request and push builds use ad hoc signatures. For everyday use, download the build signed with the fixed certificate from GitHub Releases.
 
 | Trigger | Result |
 | --- | --- |
 | Pull request or push to main | Test, build, and store Skyd.zip and Skyd.zip.sha256 as Actions artifacts |
-| Manual run on main with `draft` (default) | Attach both files to an unpublished prerelease draft |
-| Manual run on main with `publish` | Publish both files in a regular GitHub release once checks pass |
+| Manual run on main with `draft` (default) | Attach the signed ZIP and its checksum to an unpublished prerelease draft |
+| Manual run on main with `publish` | Publish the signed ZIP and its checksum in a regular GitHub release once checks pass |
 | Manual run on any other branch | Test, build, and store artifacts only |
 
-1. Keep the workflow on the default branch and enable Actions. No signing certificate or custom secrets are required.
+1. Restrict the `release-signing` GitHub Actions environment to the `main` branch only. For initial setup, run `bash scripts/setup-release-signing.sh` once with OpenSSL 3. Commit only `config/release-signing.json`. Back up `.release-signing/` securely and reuse the same keys. Store the Base64-encoded P12 and its password as environment secrets `CODE_SIGN_P12_BASE64` and `CODE_SIGN_P12_PASSWORD`. Pull requests skip the signing job.
 2. Set `CFBundleShortVersionString` in `Resources/Info.plist` and push the change to main.
 3. Under Actions → Skyd CI → Run workflow, select main. Choose `publish` to tag the selected commit (for example, `v0.1.0`) and publish it. Choose `draft` for a preview tagged with the run number, such as `v0.1.0-preview.42`.
 4. Existing tags and releases are preserved. If an upload fails, check for a leftover draft. Save both files together and verify the ZIP with `shasum -a 256 -c Skyd.zip.sha256`.
 
-Run `./bin/package-ci` to test packaging locally. It writes the app and release files to `dist/ci/` without uploading them.
+Run `./bin/package-ci` to build an ad hoc ZIP in `dist/ci/`. For local release testing only, the release maintainer can run `bash scripts/trust-release-certificate.sh` once to trust the certificate for code signing, then `bash scripts/package-release.sh` to create a signed ZIP in `dist/release/`. Neither command uploads files.
 
 ### Verify behavior
 

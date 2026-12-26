@@ -111,25 +111,28 @@ final class Overlay {
         }
     }
 
-    func draw(_ status: Display, deadline: TimeInterval?, limit: Int, large: Bool, bottom: Bool, edges: Bool) {
+    func draw(_ status: Display, deadline: TimeInterval?, limit: Int, large: Bool, bottom: Bool, edges: Bool, showCard: Bool) {
         guard let screen = NSScreen.screens.first else { return }
         let frame = screen.frame
         if panel.frame != frame { panel.setFrame(frame, display: true) }
-        let scale: CGFloat = large ? 1.4 : 1
-        let size = CGSize(width: 342 * scale, height: 104 * scale)
-        let view = AnyView(Badge(status: status).scaleEffect(scale).frame(width: size.width, height: size.height))
-        if let badge {
-            badge.rootView = view
-        } else {
-            let host = NSHostingView(rootView: view)
-            host.sizingOptions = []
-            root.addSubview(host)
-            badge = host
+        badge?.isHidden = !showCard
+        if showCard {
+            let scale: CGFloat = large ? 1.4 : 1
+            let size = CGSize(width: 342 * scale, height: 104 * scale)
+            let view = AnyView(Badge(status: status).scaleEffect(scale).frame(width: size.width, height: size.height))
+            if let badge {
+                badge.rootView = view
+            } else {
+                let host = NSHostingView(rootView: view)
+                host.sizingOptions = []
+                root.addSubview(host)
+                badge = host
+            }
+            let visible = screen.visibleFrame.offsetBy(dx: -frame.minX, dy: -frame.minY)
+            badge?.frame = CGRect(x: visible.maxX - size.width - 24,
+                                  y: bottom ? visible.minY + 24 : visible.maxY - size.height - 24,
+                                  width: size.width, height: size.height)
         }
-        let visible = screen.visibleFrame.offsetBy(dx: -frame.minX, dy: -frame.minY)
-        badge?.frame = CGRect(x: visible.maxX - size.width - 24,
-                              y: bottom ? visible.minY + 24 : visible.maxY - size.height - 24,
-                              width: size.width, height: size.height)
         let width: CGFloat = large ? 12 : 8
         let box = root.bounds.insetBy(dx: width / 2, dy: width / 2)
         let path = ScreenBorder.path(in: box)
