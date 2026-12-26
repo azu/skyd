@@ -13,7 +13,7 @@ plist="$app/Contents/Info.plist"
 test "$(plutil -extract CFBundleIdentifier raw "$plist")" = com.github.azu.skyd
 test "$(plutil -extract CFBundleName raw "$plist")" = Skyd
 test -x "$app/Contents/MacOS/Skyd"
-lipo -verify_arch arm64 "$app/Contents/MacOS/Skyd"
+lipo "$app/Contents/MacOS/Skyd" -verify_arch arm64
 codesign --verify --strict --verbose=2 "$app"
 codesign -dv "$app" 2>&1 | grep -Fx 'Signature=adhoc'
 mv "$tmp/Skyd.zip" Skyd.zip
