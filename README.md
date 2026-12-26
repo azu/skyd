@@ -14,6 +14,31 @@ Mac mini で ChatGPT の Skydive を呼び出し、音声待機が続いたら�
 4. メニューバーの Skyd から「アクセシビリティを許可…」を開き、Skyd に許可を与えます。必要に応じて「ログイン時に起動」を有効にします。
 5. 「受付時間」で1〜3,600秒を指定します。「受付中の残り秒数を表示」をオフにすると、数字だけを隠せます。外枠の表示と自動停止の時刻は変わりません。「大きく表示」「右下に表示」「外枠で残り時間を表示」も変更できます。表示はメインディスプレイの右上が初期位置です。
 
+### GitHub Releases からインストールする
+
+Apple Silicon 搭載の Mac では、手順2〜3の代わりに[最新リリース](https://github.com/azu/skyd/releases/latest)の `Skyd.zip` と `Skyd.zip.sha256` を `~/Downloads` に保存し、次のコマンドを実行できます。起動後は手順4に進みます。
+
+配布版は一時署名・未公証です。次のコマンドは [macOS の初回起動時の保護](https://support.apple.com/ja-jp/102445)に使われる拡張属性 `com.apple.quarantine` だけを Skyd.app とその中身から削除します。配布元を信頼できる場合に限り実行してください。既存の Skyd.app は上書きしません。
+
+```sh
+(
+  set -e
+  cd "$HOME/Downloads"
+  shasum -a 256 -c Skyd.zip.sha256
+  app="$HOME/Applications/Skyd.app"
+  if [ -e "$app" ] || [ -L "$app" ]; then
+    echo "$app が既にあります。Skyd を終了し、既存のアプリを退避してください。" >&2
+    exit 1
+  fi
+  tmp=$(mktemp -d)
+  ditto -x -k Skyd.zip "$tmp"
+  xattr -rd com.apple.quarantine "$tmp/Skyd.app"
+  mkdir -p "$HOME/Applications"
+  mv "$tmp/Skyd.app" "$app"
+  open "$app"
+)
+```
+
 ### 署名と更新
 
 ```sh
