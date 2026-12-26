@@ -217,7 +217,7 @@ private final class Fake: Driver {
     let busy = Display.make(Report(sample: Observation(phase: .working)), wake: false, issue: nil)
     #expect(busy.title == "処理中" && busy.seconds == 120 && busy.border)
     let wake = Display.make(Report(sample: Observation(phase: .off)), wake: true, issue: nil)
-    #expect(wake.title == "合言葉待ち" && !wake.border)
+    #expect(wake.title == "合言葉待ち" && wake.border && wake.symbol == "ear")
 }
 
 @Test func borderReplenishes() {
@@ -310,23 +310,44 @@ private final class Fake: Driver {
     #expect(Wake.Failure.speech(NSError(domain: "kLSRErrorDomain", code: 301)) == .recognition)
 }
 
-@Test func displayPreferencesPreserveCardAndBorderIndependently() throws {
+@Test func displayPreferencesKeepStyleAndBordersIndependent() throws {
     let name = "SkydTests." + UUID().uuidString
     let settings = try #require(UserDefaults(suiteName: name))
     defer { settings.removePersistentDomain(forName: name) }
     DisplayOption.register(in: settings)
-    #expect(settings.bool(forKey: "showCard"))
-    #expect(settings.bool(forKey: "edges"))
+    #expect(CornerStyle.current(settings) == .card)
+    #expect(settings.bool(forKey: "edges") && settings.bool(forKey: "wakeBorder"))
     settings.set(false, forKey: "showCard")
+    DisplayOption.register(in: settings)
+    #expect(CornerStyle.current(settings) == .hidden)
+    settings.set(CornerStyle.icon.rawValue, forKey: "cornerStyle")
+    settings.set(false, forKey: "wakeBorder")
     settings.set(CardCorner.bottomLeft.rawValue, forKey: "cardCorner")
     let restored = try #require(UserDefaults(suiteName: name))
     DisplayOption.register(in: restored)
-    #expect(!restored.bool(forKey: "showCard"))
+    #expect(CornerStyle.current(restored) == .icon)
     #expect(restored.bool(forKey: "edges"))
+    #expect(!restored.bool(forKey: "wakeBorder"))
     #expect(CardCorner.current(restored) == .bottomLeft)
     restored.set(false, forKey: "edges")
-    restored.set(true, forKey: "showCard")
+    restored.set(CornerStyle.card.rawValue, forKey: "cornerStyle")
     #expect(!restored.bool(forKey: "edges"))
+}
+
+@Test func purpleBorderIsOnlyForWakeStandby() {
+    for phase in [Phase.off, .closed, .taskOnly] {
+        let report = Report(sample: Observation(phase: phase))
+        let standby = Display.make(report, wake: true, issue: nil)
+        #expect(standby.border && standby.seconds == nil && standby.symbol == "ear")
+        let quiet = Display.make(report, wake: true, issue: nil, wakeBorder: false)
+        #expect(!quiet.border && quiet.symbol == "ear")
+        #expect(!Display.make(report, wake: false, issue: nil).border)
+        #expect(Display.make(report, wake: false, issue: "error", wakeBorder: false).border)
+    }
+    for phase in [Phase.listening, .working, .unknown, .unverified] {
+        let report = Report(sample: Observation(phase: phase))
+        #expect(Display.make(report, wake: true, issue: nil, wakeBorder: false).border)
+    }
 }
 
 @Test func cardUsesAllFourVisibleCorners() {
@@ -354,4 +375,19 @@ private final class Fake: Driver {
     let restored = Shortcuts(defaults: defaults)
     #expect(restored.values[.start] == .disabled)
     #expect(restored.values[.stop] == VoiceKey.stop.standard)
+}
+
+@Test func customStopPhraseControlsVoiceAndCard() {
+    let stop = "音声ストップ"
+    let config = RemoteConfig(mode: .send, host: "studio.local")
+    for phase in [Phase.listening, .working, .unverified] {
+        let targets = WakePhrase.targets(phase, start: "hey sky", stop: stop, remote: config)
+        #expect(WakePhrase.match("音声すとっぷ", in: targets) == WakePhrase(text: stop, command: .off))
+        #expect(WakePhrase.match("goodbye sky", in: targets) == nil)
+        #expect(WakePhrase.match("goodbye mini", in: targets)?.remote == true)
+    }
+    #expect(WakePhrase.target(.off, start: "hey sky", stop: stop)?.command == .on)
+    #expect(config.problem(local: "hey sky", localStop: "Goodbye, Mini!") != nil)
+    let report = Report(sample: Observation(phase: .listening))
+    #expect(Display.make(report, wake: true, issue: nil, stopPhrase: stop).detail.contains(stop))
 }

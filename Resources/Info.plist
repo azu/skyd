@@ -6,12 +6,13 @@
     <key>CFBundleExecutable</key><string>Skyd</string>
     <key>CFBundleDisplayName</key><string>Skyd</string>
     <key>CFBundleName</key><string>Skyd</string>
-    <key>CFBundleVersion</key><string>4</string>
-    <key>CFBundleShortVersionString</key><string>0.2.0</string>
+    <key>CFBundleVersion</key><string>5</string>
+    <key>CFBundleShortVersionString</key><string>0.3.0</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
     <key>LSMultipleInstancesProhibited</key><true/>
+    <key>NSLocalNetworkUsageDescription</key><string>同じネットワークの Mac を起こし、Skyd 同士で音声の開始・停止と状態確認を行います。</string>
     <key>NSMicrophoneUsageDescription</key><string>合言葉で Skydive を起動するため、待受中のみマイクを使います。</string>
     <key>NSSpeechRecognitionUsageDescription</key><string>合言葉を Mac の中だけで認識します。</string>
 </dict>

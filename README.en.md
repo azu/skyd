@@ -61,21 +61,31 @@ To try auto-stop, set 受付時間 (Listening Time) to 10 seconds in the menu ba
 
 Open **Skyd → 設定…** (Settings) from the menu bar. Changes made directly in the menu also appear here.
 
-- **Keep only the border** by turning off the status card and leaving the border on.
-- **Hide all overlays** by turning both off. Auto-stop keeps working. Check the menu bar for status and warnings.
+- **Show only a status icon** by choosing アイコンのみ (Icon Only) under 画面の隅の表示 (Corner Display). A green microphone means listening, a blue waveform means working, and a purple ear means waiting for a wake phrase. The icon has no text or digits. Turn off Screen Border to hide the border too.
+- **Hide the border only while waiting for a wake phrase** by turning off 合言葉待ちに紫の外枠を表示 (Purple Wake Border). The green countdown border stays enabled.
+- **Keep only the border** by choosing 非表示 (Hidden) for Corner Display and leaving Screen Border on.
+- **Hide all overlays** by choosing Hidden and turning Screen Border off. Auto-stop keeps working. Check the menu bar for status and warnings.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| ステータスカードを表示 (Status Card) | On | Hides the corner card when off, including warnings. |
+| 画面の隅の表示 (Corner Display) | Card | Choose Card, Icon Only, or Hidden. |
 | 受付中の残り秒数を表示 (Seconds Remaining) | On | Shows the countdown digits on the card while listening. |
-| 外枠で残り時間を表示 (Screen Border) | On | Shows the status color and time remaining around the screen. |
-| 大きく表示 (Large Display) | Off | Enlarges the card and thickens the border. |
-| カードの位置 (Card Position) | Top right | Choose any of the four corners of the main display. |
+| 外枠で残り時間を表示 (Screen Border) | On | Controls all screen borders, including the purple one. |
+| 合言葉待ちに紫の外枠を表示 (Purple Wake Border) | On | Shows a steady purple border while waiting for a wake phrase. There is no countdown. |
+| 大きく表示 (Large Display) | Off | Enlarges the card or icon and thickens the border. |
+| 表示位置 (Position) | Top right | Choose any of the four corners of the main display. |
 | 音声を開始 (Start Voice) | ⌃⌥S | Change the shortcut for starting voice input. |
 | 音声だけ停止 (Stop Voice) | ⌃⌥D | Change the shortcut for stopping voice input while a task continues. |
 | 受付時間 (Listening Time) | 120 seconds | Sets the idle interval before voice input stops, from 1 to 3,600 seconds. |
 | 合言葉で起動・音声停止 (Use Wake Phrases) | Off | Listens for the start phrase even when voice input is off. |
-| 起動の合言葉 (Start Phrase) | hey sky | Accepts up to 50 characters in English or Japanese. The stop phrase is always “goodbye sky.” |
+| 起動の合言葉 (Start Phrase) | hey sky | Accepts up to 50 characters in English or Japanese. |
+| 音声停止の合言葉 (Stop Phrase) | goodbye sky | Up to 50 characters in English or Japanese. Mutes voice while tasks continue. |
+| この Mac の役割 (Remote Role) | Off | Choose 送信 (Send) on the controller and 受信 (Receive) on the other Mac. |
+| 接続先 (Destination) | Empty | Hostname or IP address of the receiving Mac. |
+| 復帰用 MAC アドレス (Wake Address) | Empty | Optionally send a wake packet on the local LAN when starting voice. |
+| 接続キー (Connection Key) | Unset | Generate on the receiver, paste on the sender. Stored in Keychain. |
+| 送信先の起動語・停止語 (Remote Phrases) | hey mini / goodbye mini | Choose phrases distinct from the local ones. |
+| ポート (Port) | 49573 | Use the same TCP port on both Macs. |
 | ログイン時に起動 (Launch at Login) | Off | Starts Skyd when you log in. |
 
 ### Change a shortcut
@@ -92,7 +102,7 @@ Turn on 合言葉で起動・音声停止 (Use Wake Phrases) in the menu and gra
 | Stop voice input only | goodbye sky | ⌃⌥D | `off` |
 | Check status | None | Menu bar | `status` |
 
-When you see 合言葉待ち (Waiting for Wake Phrase), say “hey sky.” Wait for green before giving your instruction. You can set a custom start phrase in English or Japanese. The stop phrase is always “goodbye sky.” [On-device recognition](https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition) must be available for en-US for English or ja-JP for Japanese.
+When you see 合言葉待ち (Waiting for Wake Phrase), say “hey sky.” Wait for green before giving your instruction. Customize both phrases under 設定… → 合言葉. For example, set 音声停止の合言葉 to “mute sky” to mute voice with that phrase. [On-device recognition](https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition) must be available for en-US for English or ja-JP for Japanese.
 
 With wake phrases enabled, Skyd uses the microphone even when Skydive voice input is off. Audio from a video can trigger a phrase. Skyd cannot hear you while your Mac sleeps.
 
@@ -117,6 +127,20 @@ If this persists or you see 合言葉の認識を再試行します (Retrying Sp
 ```
 
 `recognition` means speech recognition failed. `microphone` means the microphone failed to start. Look up `domain` and `code` in [Apple’s list of speech recognition errors](https://developer.apple.com/documentation/speech/sfspeechrecognitiontask/error). Code `201` in `kLSRErrorDomain` means Siri or Dictation is disabled. Code `1110` in `kAFAssistantErrorDomain` means no speech was recognized. Skyd keeps audio, transcripts, and wake phrases out of its logs.
+
+## Use two Macs by voice
+
+Say **hey sky** to use the MacBook or **hey mini** to start voice on the Mac mini. Keep Skyd running in a logged-in session on both Macs. This setup works without SSH or Shortcuts.
+
+1. **Mac mini** — In 設定… → リモート操作, select 受信 (Receive) and click リモート設定を保存 (Save). Once you see 受信待ち, click 接続キーをコピー (Copy Key). Leave wake phrases off here to avoid double triggers.
+2. **MacBook** — Select 送信 (Send), enter the Mac mini’s hostname or IP and paste the key. Save and click 接続を確認 (Check Connection) to read the remote state without starting voice. Allow local network access and incoming connections if macOS prompts you.
+3. Enable wake phrases on the MacBook. Say **hey mini**, wait for the green listening indicator on the Mac mini, then speak into **the Mac mini’s microphone**. Skyd does not forward audio. **Goodbye mini** mutes the remote Mac and **goodbye sky** mutes the local Mac. Tasks continue on each Mac.
+
+The menu also lets you start, mute and check the remote Mac. It shows the last result. If connection fails, check the port and key. Remote phrases use the local recognizer’s language, so try the English defaults first.
+
+**To wake a sleeping Mac**, enable Wake for network access on the Mac mini and enter its Ethernet MAC address on the MacBook. Wake requires a supported setup on the same LAN. The screen stays locked. You can use a [Tailscale](https://tailscale.com/blog/wake-on-lan-tailscale-upsnap) IP or MagicDNS name to reach an awake Mac. Leave the wake address empty when connecting from another network.
+
+The receiver listens on the selected port across network interfaces, including interfaces outside Tailscale. Anyone with the key and network access can control voice. Transfer the key privately. Use キーを再生成 to revoke the old key, or save オフ to stop listening for connections.
 
 ## Control your Mac mini from Shortcuts on a MacBook
 

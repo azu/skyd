@@ -2,20 +2,38 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
-enum DisplayOption: String, CaseIterable {
-    case showCard, showSeconds, edges, large
+enum CornerStyle: String, CaseIterable {
+    case card, icon, hidden
 
     var title: String {
         switch self {
-        case .showCard: return "ステータスカードを表示"
+        case .card: return "カード"
+        case .icon: return "アイコンのみ"
+        case .hidden: return "非表示"
+        }
+    }
+
+    static func current(_ defaults: UserDefaults) -> Self {
+        defaults.string(forKey: "cornerStyle").flatMap(Self.init(rawValue:)) ?? .card
+    }
+}
+
+enum DisplayOption: String, CaseIterable {
+    case showSeconds, edges, wakeBorder, large
+
+    var title: String {
+        switch self {
         case .showSeconds: return "受付中の残り秒数を表示"
         case .edges: return "外枠で残り時間を表示"
+        case .wakeBorder: return "合言葉待ちに紫の外枠を表示"
         case .large: return "大きく表示"
         }
     }
 
     static func register(in defaults: UserDefaults) {
-        defaults.register(defaults: [showCard.rawValue: true, showSeconds.rawValue: true, edges.rawValue: true])
+        let initial: CornerStyle = defaults.object(forKey: "showCard") as? Bool == false ? .hidden : .card
+        defaults.register(defaults: ["cornerStyle": initial.rawValue, showSeconds.rawValue: true,
+                                     edges.rawValue: true, wakeBorder.rawValue: true])
     }
 }
 
@@ -67,23 +85,30 @@ private struct SettingsView: View {
     unowned let app: App
     @AppStorage("seconds") private var seconds = Countdown.defaultSeconds
     @AppStorage("phrase") private var phrase = "hey sky"
+    @AppStorage("stopPhrase") private var stopPhrase = WakePhrase.defaultStop
     @AppStorage("wake") private var wake = false
+    @AppStorage("cornerStyle") private var style = CornerStyle.card
+    @AppStorage("edges") private var edges = true
     @AppStorage("cardCorner") private var corner = CardCorner.topRight
     @State private var login = SMAppService.mainApp.status
 
     var body: some View {
         Form {
             Section {
+                Picker("画面の隅の表示", selection: $style) {
+                    ForEach(CornerStyle.allCases, id: \.self) { Text($0.title).tag($0) }
+                }.pickerStyle(.segmented).onChange(of: style) { app.render() }
                 ForEach(DisplayOption.allCases, id: \.self) { option in
                     DisplayToggle(option) { [unowned app] in app.render() }
+                        .disabled((option == .wakeBorder && !edges) || (option == .showSeconds && style != .card))
                 }
-                Picker("カードの位置", selection: $corner) {
+                Picker("表示位置", selection: $corner) {
                     ForEach(CardCorner.allCases, id: \.self) { Text($0.title).tag($0) }
                 }.onChange(of: corner) { app.render() }
             } header: {
                 Label("画面表示", systemImage: "display")
             } footer: {
-                Text("外枠だけを残すには、ステータスカードをオフにします。状態や警告はメニューバーでも確認できます。")
+                Text("外枠だけを残すには「非表示」を選びます。状態や警告はメニューバーでも確認できます。")
             }
 
             Section {
@@ -105,12 +130,18 @@ private struct SettingsView: View {
                         Text(phrase + "…").lineLimit(1).frame(maxWidth: 220, alignment: .trailing)
                     }
                 }
-                LabeledContent("音声停止の合言葉", value: "goodbye sky")
+                LabeledContent("音声停止の合言葉") {
+                    Button { app.editStopPhrase() } label: {
+                        Text(stopPhrase + "…").lineLimit(1).frame(maxWidth: 220, alignment: .trailing)
+                    }
+                }
             } header: {
                 Label("合言葉", systemImage: "mic")
             } footer: {
                 Text("オンにすると、音声 OFF の間もマイクで合言葉を待ちます。")
             }
+
+            RemoteSettings(app: app)
 
             ShortcutSettings(shortcuts: app.shortcuts)
 

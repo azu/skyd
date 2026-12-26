@@ -42,18 +42,18 @@ final class Wake {
         Self.logger.error("\(message, privacy: .public)")
     }
 
-    let trigger: (Command) -> Void
+    let trigger: (WakePhrase) -> Void
     private var engine: AVAudioEngine?
     private var recognition: SFSpeechRecognitionTask?
     private var recognizer: SFSpeechRecognizer?
     private var generation = 0
     private var started = Date.distantPast
     private var retry = Date.distantPast
-    private var activePhrase: WakePhrase?
+    private var activePhrases: [WakePhrase] = []
     private(set) var issue: String?
     var listening: Bool { engine?.isRunning == true }
 
-    init(trigger: @escaping (Command) -> Void) { self.trigger = trigger }
+    init(trigger: @escaping (WakePhrase) -> Void) { self.trigger = trigger }
 
     func requestPermissions() {
         AVCaptureDevice.requestAccess(for: .audio) { granted in
@@ -73,9 +73,9 @@ final class Wake {
     }
 
     // Called on the main thread by the same tick that refreshes the overlay.
-    func update(target: WakePhrase?) {
-        guard let target else { stop(); return }
-        if listening && activePhrase == target && Date().timeIntervalSince(started) < 50 { return }
+    func update(targets: [WakePhrase]) {
+        guard let target = targets.first else { stop(); return }
+        if listening && activePhrases == targets && Date().timeIntervalSince(started) < 50 { return }
         guard Date() >= retry else { return }
         stop()
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
@@ -102,7 +102,7 @@ final class Wake {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = true
-        request.contextualStrings = [phrase]
+        request.contextualStrings = targets.map(\.text)
         node.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             request.append(buffer)
         }
@@ -112,17 +112,17 @@ final class Wake {
             return
         }
         recognizer = service
-        activePhrase = target
+        activePhrases = targets
         started = Date()
         let token = generation
         recognition = service.recognitionTask(with: request) { [weak self] result, error in
-            let match = result.map { WakePhrase.matches($0.bestTranscription.formattedString, phrase: phrase) } ?? false
+            let match = result.flatMap { WakePhrase.match($0.bestTranscription.formattedString, in: targets) }
             DispatchQueue.main.async {
                 guard let self, self.generation == token else { return }
-                if match {
+                if let match {
                     self.stop()
                     self.retry = Date().addingTimeInterval(2)
-                    self.trigger(target.command)
+                    self.trigger(match)
                 } else if let error {
                     self.failed(.speech(error as NSError), error: error, locale: locale)
                 } else if result?.isFinal == true {

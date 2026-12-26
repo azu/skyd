@@ -177,12 +177,29 @@ final class Supervisor {
 }
 
 struct WakePhrase: Equatable {
+    static let defaultStop = "goodbye sky"
     let text: String
     let command: Command
 
-    static func target(_ phase: Phase, start: String) -> Self? {
+    var remote = false
+
+    static func targets(_ phase: Phase, start: String, stop: String = defaultStop, remote: RemoteConfig?) -> [Self] {
+        var phrases = [target(phase, start: start, stop: stop)].compactMap { $0 }
+        if let remote, remote.mode == .send {
+            phrases.append(Self(text: remote.start, command: .on, remote: true))
+            phrases.append(Self(text: remote.stop, command: .off, remote: true))
+        }
+        return phrases
+    }
+
+    static func match(_ heard: String, in phrases: [Self]) -> Self? {
+        let matches = phrases.filter { Self.matches(heard, phrase: $0.text) }
+        return matches.count == 1 ? matches.first : nil
+    }
+
+    static func target(_ phase: Phase, start: String, stop: String = defaultStop) -> Self? {
         guard let on = phase.voice else { return nil }
-        return on ? Self(text: "goodbye sky", command: .off) : Self(text: start, command: .on)
+        return on ? Self(text: stop, command: .off) : Self(text: start, command: .on)
     }
 
     static func normalize(_ value: String) -> String {

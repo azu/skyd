@@ -12,9 +12,9 @@ struct Display {
     var visibleSeconds: Int? { showSeconds ? seconds : nil }
 
     static func make(_ r: Report, wake: Bool, issue: String?, limit: Int = Countdown.defaultSeconds, starting: Bool = false,
-                     showSeconds: Bool = true) -> Self {
+                     showSeconds: Bool = true, wakeBorder: Bool = true, stopPhrase: String = WakePhrase.defaultStop) -> Self {
         let orange = NSColor(srgbRed: 1, green: 0.68, blue: 0.24, alpha: 1)
-        let voiceDetail = wake ? "音声 ON   /   goodbye sky" : "SKYDIVE   /   音声 ON"
+        let voiceDetail = wake ? "音声 ON   /   \(stopPhrase)" : "SKYDIVE   /   音声 ON"
         if let warning = r.error ?? (r.sample.phase.voice == true ? nil : issue) {
             return Self(title: "要確認", symbol: "exclamationmark.triangle.fill", color: orange, detail: warning)
         }
@@ -33,8 +33,22 @@ struct Display {
         case .taskOnly, .closed, .off:
             let detail = r.sample.phase == .taskOnly ? "タスク継続" : (r.sample.phase == .closed ? "未起動" : "停止中")
             return Self(title: wake ? "合言葉待ち" : "音声 OFF", symbol: wake ? "ear" : "mic.slash.fill",
-                        color: wake ? .systemPurple : .lightGray, detail: "SKYDIVE   /   " + detail, border: false)
+                        color: wake ? .systemPurple : .lightGray, detail: "SKYDIVE   /   " + detail, border: wake && wakeBorder)
         }
+    }
+}
+
+private struct StatusIcon: View {
+    let status: Display
+
+    var body: some View {
+        Image(systemName: status.symbol)
+            .font(.system(size: 24, weight: .semibold))
+            .foregroundStyle(Color(nsColor: status.color))
+            .frame(width: 48, height: 48)
+            .background(Color(red: 0.042, green: 0.065, blue: 0.096).opacity(0.96), in: Circle())
+            .accessibilityLabel(status.title)
+            .accessibilityValue(status.detail)
     }
 }
 
@@ -137,15 +151,17 @@ final class Overlay {
         }
     }
 
-    func draw(_ status: Display, deadline: TimeInterval?, limit: Int, large: Bool, corner: CardCorner, edges: Bool, showCard: Bool) {
+    func draw(_ status: Display, deadline: TimeInterval?, limit: Int, large: Bool, corner: CardCorner, edges: Bool, style: CornerStyle) {
         guard let screen = NSScreen.screens.first else { return }
         let frame = screen.frame
         if panel.frame != frame { panel.setFrame(frame, display: true) }
-        badge?.isHidden = !showCard
-        if showCard {
+        badge?.isHidden = style == .hidden
+        if style != .hidden {
             let scale: CGFloat = large ? 1.4 : 1
-            let size = CGSize(width: 342 * scale, height: 104 * scale)
-            let view = AnyView(Badge(status: status).scaleEffect(scale).frame(width: size.width, height: size.height))
+            let base = style == .icon ? CGSize(width: 48, height: 48) : CGSize(width: 342, height: 104)
+            let size = CGSize(width: base.width * scale, height: base.height * scale)
+            let content = style == .icon ? AnyView(StatusIcon(status: status)) : AnyView(Badge(status: status))
+            let view = AnyView(content.scaleEffect(scale).frame(width: size.width, height: size.height))
             if let badge {
                 badge.rootView = view
             } else {

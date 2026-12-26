@@ -19,7 +19,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let overlay = Overlay()
     let supervisor = Supervisor(Skydive())
     let queue = DispatchQueue(label: "skyd.control")
-    lazy var wake = Wake { [weak self] in self?.submit($0) }
+    let remote = Remote()
+    lazy var wake = Wake { [weak self] target in
+        if target.remote { self?.remote.send(target.command) }
+        else { self?.submit(target.command) }
+    }
     var report = Report(sample: Observation(phase: .unknown, note: "確認中"))
     var startup = Startup()
     var settingsWindow: NSWindow?
@@ -32,6 +36,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var alertText: String?
     let shortcuts = Shortcuts()
     var limit: Int { max(1, settings.integer(forKey: "seconds")) }
+    var stopPhrase: String { settings.string(forKey: "stopPhrase") ?? WakePhrase.defaultStop }
     var phrase: String { settings.string(forKey: "phrase") ?? "hey sky" }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -44,6 +49,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !Control().start(handler: { [weak self] cmd, reply in
             DispatchQueue.main.async { self?.submit(cmd, reply: reply) }
         }) { issue = "ローカル操作の受付に失敗しました" }
+        remote.handle = { [weak self] command, reply in self?.submit(command, reply: reply) }
+        remote.restore(local: phrase, localStop: stopPhrase)
         startup.observe(.unknown, at: now)
         refresh()
         registerKeys()
@@ -105,7 +112,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func refresh() {
         let authorized = AXIsProcessTrusted()
         let listen = settings.bool(forKey: "wake") && authorized && outstanding == 0
-        wake.update(target: listen ? WakePhrase.target(report.sample.phase, start: phrase) : nil)
+        let targets = WakePhrase.targets(report.sample.phase, start: phrase, stop: stopPhrase, remote: remote.canSend ? remote.config : nil)
+        wake.update(targets: listen ? targets : [])
         render()
     }
 
@@ -126,10 +134,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let warning = authorized ? wake.issue : "メニューから操作権限を許可してください"
         let visual = Display.make(current, wake: wake.listening, issue: warning, limit: limit,
                                   starting: startup.visible(at: time) && authorized,
-                                  showSeconds: settings.bool(forKey: "showSeconds"))
+                                  showSeconds: settings.bool(forKey: "showSeconds"),
+                                  wakeBorder: settings.bool(forKey: "wakeBorder"), stopPhrase: stopPhrase)
         overlay.draw(visual, deadline: visual.seconds == nil ? nil : current.deadline, limit: limit, large: settings.bool(forKey: "large"),
                      corner: CardCorner.current(settings), edges: settings.bool(forKey: "edges"),
-                     showCard: settings.bool(forKey: "showCard"))
+                     style: CornerStyle.current(settings))
         status.button?.image = NSImage(systemSymbolName: visual.symbol, accessibilityDescription: visual.title)
         status.button?.toolTip = visual.title + "  " + visual.detail
     }
@@ -153,12 +162,30 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item(key.title + suffix, key == .start ? #selector(startVoice) : #selector(stopVoice))
             if let error = shortcuts.errors[key] { item(error) }
         }
+        if remote.canSend {
+            menu.addItem(.separator())
+            item("送信先　" + remote.config.host)
+            if !remote.message.isEmpty { item("前回の操作　" + remote.message) }
+            item("送信先の音声を開始", #selector(remoteStart))
+            item("送信先の音声だけ停止", #selector(remoteStop))
+            item("送信先の状態を確認", #selector(remoteStatus))
+        } else if !remote.message.isEmpty { item(remote.message) }
         item("受付時間　\(limit) 秒…", #selector(editLimit))
         menu.addItem(.separator())
         item("合言葉で起動・音声停止", #selector(toggleWake), settings.bool(forKey: "wake"))
         item("起動「\(phrase)」を変更…", #selector(editPhrase))
-        item("音声停止「goodbye sky」")
+        item("音声停止「\(stopPhrase)」を変更…", #selector(editStopPhrase))
         menu.addItem(.separator())
+        let style = CornerStyle.current(settings)
+        let styles = NSMenu()
+        for choice in CornerStyle.allCases {
+            let row = styles.addItem(withTitle: choice.title, action: #selector(selectStyle(_:)), keyEquivalent: "")
+            row.target = self
+            row.state = choice == style ? .on : .off
+            row.representedObject = choice.rawValue
+        }
+        item("画面の隅の表示")
+        menu.items.last?.submenu = styles
         for option in DisplayOption.allCases {
             item(option.title, #selector(toggleDisplay(_:)), settings.bool(forKey: option.rawValue))
             menu.items.last?.representedObject = option.rawValue
@@ -178,10 +205,18 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    @objc func remoteStart() { remote.send(.on) }
+    @objc func remoteStop() { remote.send(.off) }
+    @objc func remoteStatus() { remote.send(.status) }
     @objc func startVoice() { submit(.on) }
     @objc func stopVoice() { submit(.off) }
     @objc func quit() { NSApp.terminate(nil) }
     func toggle(_ key: String) { settings.set(!settings.bool(forKey: key), forKey: key); refresh() }
+    @objc func selectStyle(_ sender: NSMenuItem) {
+        guard let value = sender.representedObject as? String, let style = CornerStyle(rawValue: value) else { return }
+        settings.set(style.rawValue, forKey: "cornerStyle")
+        render()
+    }
     @objc func toggleDisplay(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String, let option = DisplayOption(rawValue: key) else { return }
         settings.set(!settings.bool(forKey: option.rawValue), forKey: option.rawValue)
@@ -227,10 +262,20 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             tick()
         }
     }
-    @objc func editPhrase() {
-        if let value = edit("起動の合言葉", hint: "英語または日本語で50文字以内。端末内で認識します。", value: phrase,
-                            validate: { !$0.isEmpty && $0.count <= 50 && !WakePhrase.normalize($0).isEmpty }) {
-            settings.set(value, forKey: "phrase")
+    @objc func editPhrase() { editLocalPhrase(stopping: false) }
+    @objc func editStopPhrase() { editLocalPhrase(stopping: true) }
+
+    private func editLocalPhrase(stopping: Bool) {
+        let title = stopping ? "音声停止の合言葉" : "起動の合言葉"
+        let hint = "英語または日本語で50文字以内。他の合言葉と区別できる言葉を選んでください。"
+        if let value = edit(title, hint: hint, value: stopping ? stopPhrase : phrase, validate: { candidate in
+            let start = stopping ? phrase : candidate
+            let stop = stopping ? candidate : stopPhrase
+            return candidate.count <= 50 && !WakePhrase.normalize(candidate).isEmpty
+                && !WakePhrase.matches(start, phrase: stop) && !WakePhrase.matches(stop, phrase: start)
+                && remote.config.problem(local: start, localStop: stop) == nil
+        }) {
+            settings.set(value, forKey: stopping ? "stopPhrase" : "phrase")
             refresh()
         }
     }
