@@ -44,6 +44,7 @@ Skyd は Mac mini で Skydive の音声操作を管理する常駐 Mac アプリ
 | --- | --- | --- |
 | 音声管理 | スリープからの復帰、音声の開始、状態表示と停止をまとめて扱う。 | [Requirements](features/voice/requirements.md) |
 | 確認版の配布 | CI で検証した Skyd を公開前に確認できるようにする。 | [Requirements](features/distribution/requirements.md) |
+| アプリの自動更新 | 利用中の音声操作を妨げず、終了時に検証済みの配布版へ更新する。 | [Requirements](features/app-updates/requirements.md) |
 
 ## 成功の定義
 

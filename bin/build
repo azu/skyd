@@ -43,7 +43,9 @@ if [[ "$mode" == preview ]]; then
     plutil -replace CFBundleDisplayName -string SkydPreview "$plist"
 fi
 install -m 755 "$binary" "$app/Contents/MacOS/Skyd"
-codesign --force --timestamp=none --sign "$identity" "$app"
+mkdir -p "$app/Contents/Frameworks"
+ditto "$(bash scripts/sparkle-path.sh)" "$app/Contents/Frameworks/Sparkle.framework"
+bash scripts/sign-app.sh "$app" "$identity"
 codesign --verify --strict "$app"
 
 if [[ "$mode" == build || "$mode" == install ]]; then

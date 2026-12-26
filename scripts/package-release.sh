@@ -47,6 +47,7 @@ import base64, os, pathlib, sys
 local, target = map(pathlib.Path, sys.argv[1:])
 for env, source, dest, encoded in [
     ("CODE_SIGN_P12_BASE64", "code-signing.p12", "identity.p12", True),
+    ("SPARKLE_PRIVATE_KEY", "sparkle-private-key", "sparkle-private-key", False),
     ("CODE_SIGN_P12_PASSWORD", "p12-password", "p12-password", False),
 ]:
     value = os.environ.get(env)
@@ -58,6 +59,7 @@ for env, source, dest, encoded in [
         raise SystemExit(f"Missing release secret: {env}")
     (target / dest).write_bytes(data)
 PY
+unset CODE_SIGN_P12_BASE64 CODE_SIGN_P12_PASSWORD SPARKLE_PRIVATE_KEY
 keychain_password="$(openssl rand -base64 32)"
 security create-keychain -p "$keychain_password" "$keychain"
 security set-keychain-settings -lut 21600 "$keychain"
@@ -83,13 +85,14 @@ if ! security find-identity -v -p codesigning "$keychain" | grep -Fq "$identity"
     printf '%s\n' 'Release certificate is not trusted. Run scripts/trust-release-certificate.sh on this Mac.' >&2
     exit 1
 fi
-unset CODE_SIGN_P12_BASE64 CODE_SIGN_P12_PASSWORD
 cd dist/ci
 shasum -a 256 Skyd.zip | cmp - Skyd.zip.sha256
 ditto -x -k Skyd.zip "$staging_dir/input"
 app="$staging_dir/input/Skyd.app"
-codesign --verify --strict "$app"
-codesign --force --timestamp=none --sign "$identity" "$app"
+codesign --verify --deep --strict "$app"
+bash "$project_dir/scripts/configure-update.sh" "$app/Contents/Info.plist"
+chmod -R go+rX "$app"
+bash "$project_dir/scripts/sign-app.sh" "$app" "$identity" --keychain "$keychain"
 requirement="identifier \"com.github.azu.skyd\" and certificate leaf = H\"$identity\""
 codesign --verify --strict -R="$requirement" "$app"
 designated=$(codesign -d -r- "$app" 2>&1 | sed -n 's/^designated => //p')
@@ -100,6 +103,9 @@ ditto -x -k "$staging_dir/Skyd.zip" "$staging_dir/check"
 checked="$staging_dir/check/Skyd.app"
 codesign --verify --strict -R="$requirement" "$checked"
 [[ "$(plutil -extract CFBundleShortVersionString raw "$checked/Contents/Info.plist")" == "$(plutil -extract CFBundleShortVersionString raw "$project_dir/Resources/Info.plist")" ]]
-mv "$staging_dir/Skyd.zip" ../release/
+mkdir "$staging_dir/updates"
+mv "$staging_dir/Skyd.zip" "$staging_dir/updates/"
+bash "$project_dir/scripts/sign-updates.sh" "$staging_dir/updates" "$staging_dir/sparkle-private-key"
+mv "$staging_dir/updates/Skyd.zip" "$staging_dir/updates/appcast.xml" ../release/
 cd ../release
 shasum -a 256 Skyd.zip > Skyd.zip.sha256

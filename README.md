@@ -18,7 +18,7 @@ Skyd は ChatGPT の Skydive を操作する非公式の Mac 用メニューバ�
 2. [最新リリース](https://github.com/azu/skyd/releases/latest)の **Skyd.zip** を展開し、`Skyd.app` をホームフォルダの「アプリケーション」（`~/Applications`）に移動して開きます。更新時は先に Skyd を終了し、古いアプリを退避してください。
 3. メニューバーの **Skyd → アクセシビリティを許可…** から、Skyd に Skydive の操作を許可します。毎回使う場合は「ログイン時に起動」もオンにします。
 
-**更新するときは**、Skyd を終了してから、これまでと同じ場所に新しいアプリを入れてください。v0.2.0 から配布版は毎回同じ自己署名証明書を使います。Mac mini で証明書の登録や再署名は不要です。v0.1.2 以前やローカルビルドから切り替えたときは、アクセシビリティ、マイク、音声認識の許可を確認してください。以降も権限を引き継ぐかは macOS が決めます。
+**v0.2.0 以前からは一度だけ手動で更新します**。Skyd を終了してから、これまでと同じ場所に新しいアプリを入れてください。v0.2.0 から配布版は毎回同じ自己署名証明書を使います。Mac mini で証明書の登録や再署名は不要です。v0.1.2 以前やローカルビルドから切り替えたときは、アクセシビリティ、マイク、音声認識の許可を確認してください。以降も権限を引き継ぐかは macOS が決めます。
 
 配布版は未公証です。[macOS が起動を制限した場合の対処](https://support.apple.com/ja-jp/102445)を確認してください。
 
@@ -47,6 +47,12 @@ Skyd は ChatGPT の Skydive を操作する非公式の Mac 用メニューバ�
 ```
 
 </details>
+
+## アップデート
+
+v0.3.0 以降の配布版は [Sparkle](https://sparkle-project.org/documentation/customization/) で1日ごとに更新を確認します。署名を検証した更新をバックグラウンドで取得し、通常は Skyd を終了するときに適用します。**音声をミュートするだけでは Skyd は終了しません**。両方の Mac に入れた場合、更新はそれぞれの Mac で行います。
+
+メニューバーの「アップデートを確認…」で、今すぐ確認できます。「アップデートを自動で確認」と「アップデートを自動でインストール」は初期状態でオンです。自動確認を切っても手動確認は使えます。通信や署名の検証に失敗した場合は現在の版を使い続けられます。開発版と SkydPreview には更新メニューがありません。
 
 ## まずはキーボードで試す
 
@@ -195,12 +201,12 @@ PR と push の検査用 ZIP は一時署名です。常用する場合は GitHu
 | 実行方法 | 結果 |
 | --- | --- |
 | プルリクエスト、main への push | テストとビルドを実行し、Skyd.zip と Skyd.zip.sha256 を Actions の成果物として保存 |
-| main で `draft`（既定）を選んで手動実行 | 固定署名版の ZIP とチェックサムを添付した未公開のプレリリース下書きを作成 |
-| main で `publish` を選んで手動実行 | 検査成功後、固定署名版の ZIP とチェックサムを通常の GitHub Release として公開 |
+| main で `draft`（既定）を選んで手動実行 | 固定署名版の ZIP、チェックサム、署名済みの `appcast.xml` を添付した未公開のプレリリース下書きを作成 |
+| main で `publish` を選んで手動実行 | 検査成功後、固定署名版の ZIP、チェックサム、署名済みの `appcast.xml` を通常の GitHub Release として公開 |
 | main 以外から手動実行 | テスト、ビルド、成果物の保存のみ |
 
-1. GitHub Actions の `release-signing` 環境でデプロイ先をブランチ `main` のみに限定します。初回だけ OpenSSL 3 で `bash scripts/setup-release-signing.sh` を実行します。公開するのは `config/release-signing.json` のみです。`.release-signing/` は安全にバックアップし、更新時に鍵を作り直さないでください。P12 の Base64 とパスワードを環境 Secrets の `CODE_SIGN_P12_BASE64` と `CODE_SIGN_P12_PASSWORD` に登録します。PR では署名ジョブを実行しません。
-2. 公開するバージョンを Resources/Info.plist の CFBundleShortVersionString に設定して main に反映します。
+1. GitHub Actions の `release-signing` 環境でデプロイ先をブランチ `main` のみに限定します。初回だけ OpenSSL 3 で `bash scripts/setup-release-signing.sh` を実行します。続けて `bash scripts/setup-update-signing.sh` で更新鍵を一度だけ生成します。公開する署名設定は `config/release-signing.json` と `config/update-signing.json` です。`.release-signing/` は安全にバックアップし、更新時に鍵を作り直さないでください。P12 の Base64 とパスワードを環境 Secrets の `CODE_SIGN_P12_BASE64` と `CODE_SIGN_P12_PASSWORD` に登録します。同じ環境に `.release-signing/sparkle-private-key` の内容を `SPARKLE_PRIVATE_KEY` として登録します。PR では署名ジョブを実行しません。
+2. 公開するバージョンを Resources/Info.plist の CFBundleShortVersionString に設定し、`CFBundleVersion` の整数を増やして main に反映します。
 3. Actions → Skyd CI → Run workflow で main を選びます。`publish` を選ぶと、CI が実行対象のコミットに `v0.1.0` のようなタグを付け、通常リリースを公開します。事前に内容を確認したい場合は `draft` を選ぶと `v0.1.0-preview.42` のように実行番号を付けた下書きで止まります。
 4. 既存のタグやリリースは上書きしません。添付途中で失敗した場合は、残った下書きを確認してください。配布ファイルを同じ場所に保存すると `shasum -a 256 -c Skyd.zip.sha256` で ZIP を検証できます。
 

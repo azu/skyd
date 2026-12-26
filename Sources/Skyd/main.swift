@@ -19,6 +19,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let overlay = Overlay()
     let supervisor = Supervisor(Skydive())
     let queue = DispatchQueue(label: "skyd.control")
+    @MainActor lazy var updater = AppUpdater()
     let remote = Remote()
     lazy var wake = Wake { [weak self] target in
         if target.remote { self?.remote.send(target.command) }
@@ -46,6 +47,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         status.menu = menu
+        updater.start()
         if !Control().start(handler: { [weak self] cmd, reply in
             DispatchQueue.main.async { self?.submit(cmd, reply: reply) }
         }) { issue = "ローカル操作の受付に失敗しました" }
@@ -194,6 +196,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item("ログイン時に起動", #selector(toggleLogin), SMAppService.mainApp.status == .enabled)
         item("設定…", #selector(showSettings))
         menu.items.last?.keyEquivalent = ","
+        updater.addMenuItems(to: menu)
         item("Skyd を終了", #selector(quit))
     }
 

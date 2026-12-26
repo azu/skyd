@@ -6,6 +6,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp"/{bin,Resources,dist/Skyd.app,Applications/Skyd.app}
 cp bin/build "$tmp/bin"
+mkdir -p "$tmp/scripts" "$tmp/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
+cp scripts/{sparkle-path,sign-app}.sh "$tmp/scripts/"
 cp Resources/Info.plist "$tmp/Resources"
 cd "$tmp"
 export HOME="$tmp" PATH="$tmp/bin:$PATH"

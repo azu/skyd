@@ -18,7 +18,7 @@ Skyd is an unofficial Mac menu bar app for ChatGPT’s Skydive. Start voice inpu
 2. Unzip **Skyd.zip** from the [latest release](https://github.com/azu/skyd/releases/latest). Move `Skyd.app` to the Applications folder in your home directory (`~/Applications`) and open it. If you’re updating, quit Skyd and move the old copy aside first.
 3. Open **Skyd → アクセシビリティを許可…** (Allow Accessibility) in the menu bar. Grant Skyd permission to control Skydive. To start Skyd automatically, turn on ログイン時に起動 (Launch at Login).
 
-**When updating**, quit Skyd and install the new app at the same path. Starting with v0.2.0, releases use a fixed self-signed certificate. You do not need to import a certificate or sign the app on your Mac mini. When switching from v0.1.2 or earlier or from a local build, check Accessibility, Microphone, and Speech Recognition permissions. macOS decides whether permissions carry over.
+**To upgrade from v0.2.0 or earlier**, quit Skyd and install the new app at the same path. Starting with v0.2.0, releases use a fixed self-signed certificate. You do not need to import a certificate or sign the app on your Mac mini. When switching from v0.1.2 or earlier or from a local build, check Accessibility, Microphone, and Speech Recognition permissions. macOS decides whether permissions carry over.
 
 The app is not notarized. If macOS blocks it, see [Apple’s guide to opening apps safely](https://support.apple.com/en-us/102445).
 
@@ -47,6 +47,12 @@ For step 2, save `Skyd.zip` and `Skyd.zip.sha256` from the same release to `~/Do
 ```
 
 </details>
+
+## Updates
+
+Starting with v0.3.0, release builds use [Sparkle](https://sparkle-project.org/documentation/customization/) to check daily and download signed updates in the background. Updates normally install when you quit Skyd. **Muting voice keeps Skyd running.** Each Mac updates independently.
+
+Use アップデートを確認… (Check for Updates) in the menu bar to check now. アップデートを自動で確認 (Automatically Check) and アップデートを自動でインストール (Automatically Install) are both on by default. Manual checks still work with automatic checks off. Network or signature failures leave the current version in place. Local builds and SkydPreview omit the update menu.
 
 ## Try the keyboard shortcuts
 
@@ -195,12 +201,12 @@ Pull request and push builds use ad hoc signatures. For everyday use, download t
 | Trigger | Result |
 | --- | --- |
 | Pull request or push to main | Test, build, and store Skyd.zip and Skyd.zip.sha256 as Actions artifacts |
-| Manual run on main with `draft` (default) | Attach the signed ZIP and its checksum to an unpublished prerelease draft |
-| Manual run on main with `publish` | Publish the signed ZIP and its checksum in a regular GitHub release once checks pass |
+| Manual run on main with `draft` (default) | Attach the signed ZIP, its checksum and signed `appcast.xml` to an unpublished prerelease draft |
+| Manual run on main with `publish` | Publish the signed ZIP, its checksum and signed `appcast.xml` in a regular GitHub release once checks pass |
 | Manual run on any other branch | Test, build, and store artifacts only |
 
-1. Restrict the `release-signing` GitHub Actions environment to the `main` branch only. For initial setup, run `bash scripts/setup-release-signing.sh` once with OpenSSL 3. Commit only `config/release-signing.json`. Back up `.release-signing/` securely and reuse the same keys. Store the Base64-encoded P12 and its password as environment secrets `CODE_SIGN_P12_BASE64` and `CODE_SIGN_P12_PASSWORD`. Pull requests skip the signing job.
-2. Set `CFBundleShortVersionString` in `Resources/Info.plist` and push the change to main.
+1. Restrict the `release-signing` GitHub Actions environment to the `main` branch only. For initial setup, run `bash scripts/setup-release-signing.sh` once with OpenSSL 3. Then run `bash scripts/setup-update-signing.sh` once. Commit the public settings in `config/release-signing.json` and `config/update-signing.json`. Back up `.release-signing/` securely and reuse the same keys. Store the Base64-encoded P12 and its password as environment secrets `CODE_SIGN_P12_BASE64` and `CODE_SIGN_P12_PASSWORD`. Store the contents of `.release-signing/sparkle-private-key` as `SPARKLE_PRIVATE_KEY` in the same environment. Pull requests skip the signing job.
+2. Set `CFBundleShortVersionString` in `Resources/Info.plist`, increment the integer `CFBundleVersion`, and push the change to main.
 3. Under Actions → Skyd CI → Run workflow, select main. Choose `publish` to tag the selected commit (for example, `v0.1.0`) and publish it. Choose `draft` for a preview tagged with the run number, such as `v0.1.0-preview.42`.
 4. Existing tags and releases are preserved. If an upload fails, check for a leftover draft. Save both files together and verify the ZIP with `shasum -a 256 -c Skyd.zip.sha256`.
 

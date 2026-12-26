@@ -79,8 +79,11 @@ jobs:
           artifact-ids: ${{ needs.build.outputs.artifact }}
           merge-multiple: true
           path: dist/ci
+      - name: Resolve pinned Sparkle tools before loading secrets
+        run: swift package resolve --force-resolved-versions
       - name: Sign the verified app with the pinned release certificate
         env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
           CODE_SIGN_P12_BASE64: ${{ secrets.CODE_SIGN_P12_BASE64 }}
           CODE_SIGN_P12_PASSWORD: ${{ secrets.CODE_SIGN_P12_PASSWORD }}
         run: bash scripts/package-release.sh
@@ -91,6 +94,7 @@ jobs:
           path: |
             dist/release/Skyd.zip
             dist/release/Skyd.zip.sha256
+            dist/release/appcast.xml
           if-no-files-found: error
           compression-level: 0
 
@@ -132,7 +136,7 @@ jobs:
             echo "Existing tag or release: $tag" >&2
             exit 1
           fi
-          gh release create "$tag" Skyd.zip Skyd.zip.sha256 \
+          gh release create "$tag" Skyd.zip Skyd.zip.sha256 appcast.xml \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             "${flags[@]}" --title "Skyd $tag" \
             --notes "Skydive の音声操作と待機時間を管理する macOS 26 以降の Apple Silicon 向けアプリです。Skyd.zip に Skyd.app を収録しています。固定の自己署名・未公証版です。初回起動が制限される場合があります。v0.1.2 以前からの移行時は権限を再確認してください。対象コミット $GITHUB_SHA"
