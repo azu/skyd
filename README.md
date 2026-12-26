@@ -90,6 +90,16 @@ Apple Development または Developer ID Application の同じ証明書を使い
 - 合言葉を有効にすると、音声 OFF でも Skyd がマイクを使います。「合言葉待ち」は Skydive が指示を聞いている状態とは異なります。動画の音声でも合言葉や指示が認識されることがあります。Mac mini のスリープ中には聞き取れません。
 - **停止保留**は音声 ON で待機を判定できない状態です。**確認不能**は音声状態も読み取れない状態です。放置せず Skydive 本体を確認してください。アプリを終了すると監視も終了します。
 
+### 合言葉の認識エラーを調べる
+
+「合言葉の認識を再試行します」と表示されたら、Skyd を動かしている Mac で直近10分のログを確認します。
+
+```sh
+/usr/bin/log show --last 10m --style compact --predicate 'subsystem == "com.github.azu.skyd" AND category == "Wake"'
+```
+
+`recognition` は音声認識、`microphone` はマイク起動の失敗です。`domain` と `code` を [Apple のエラー一覧](https://developer.apple.com/documentation/speech/sfspeechrecognitiontask/error)と照合できます。たとえば `kAFAssistantErrorDomain` の `1110` は音声を認識できなかったことを示します。Skyd は音声や認識した文、合言葉をログに残しません。
+
 ## MacBook のショートカットから実行
 
 Mac mini で「システム設定」→「エネルギー」→[ネットワークアクセスによるスリープ解除](https://support.apple.com/ja-jp/guide/mac-help/mh27905/mac)を有効にします。「一般」→「共有」→[リモートログイン](https://support.apple.com/ja-jp/guide/mac-help/mchlp1066/mac)は必要なユーザーだけに許可します。Mac mini にログインした状態で Skyd を起動しておきます。

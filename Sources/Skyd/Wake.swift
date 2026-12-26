@@ -1,7 +1,29 @@
 import AVFoundation
 import Speech
+import OSLog
 
 final class Wake {
+    private static let logger = Logger(subsystem: "com.github.azu.skyd", category: "Wake")
+
+    enum Failure: String {
+        case microphone, recognition
+
+        var delay: Int { self == .microphone ? 5 : 2 }
+
+        func message(_ error: NSError, locale: String) -> String {
+            // Error descriptions and userInfo can contain user input.
+            "stage=\(rawValue) locale=\(locale) domain=\(error.domain) code=\(error.code) retry=\(delay)s"
+        }
+    }
+
+    private func failed(_ stage: Failure, error: Error, locale: String) {
+        stop()
+        retry = Date().addingTimeInterval(TimeInterval(stage.delay))
+        issue = stage == .microphone ? "マイクを開始できません" : "合言葉の認識を再試行します"
+        let message = stage.message(error as NSError, locale: locale)
+        Self.logger.error("\(message, privacy: .public)")
+    }
+
     let trigger: (Command) -> Void
     private var engine: AVAudioEngine?
     private var recognition: SFSpeechRecognitionTask?
@@ -68,9 +90,7 @@ final class Wake {
         }
         engine = mic
         do { try mic.start() } catch {
-            stop()
-            issue = "マイクを開始できません"
-            retry = Date().addingTimeInterval(5)
+            failed(.microphone, error: error, locale: locale)
             return
         }
         recognizer = service
@@ -85,10 +105,11 @@ final class Wake {
                     self.stop()
                     self.retry = Date().addingTimeInterval(2)
                     self.trigger(target.command)
-                } else if error != nil || result?.isFinal == true {
+                } else if let error {
+                    self.failed(.recognition, error: error, locale: locale)
+                } else if result?.isFinal == true {
                     self.stop()
                     self.retry = Date().addingTimeInterval(2)
-                    if error != nil { self.issue = "合言葉の認識を再試行します" }
                 }
             }
         }

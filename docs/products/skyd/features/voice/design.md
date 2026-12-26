@@ -66,6 +66,8 @@ sequenceDiagram
 
 コマンドは on、off、status のみ。常駐部が応答を返し、成功は終了コード 0、確認不能や通信失敗は非ゼロとする。メニューと合言葉は同じ操作処理を使う。[Ripcord の呼びかけ](https://github.com/falling-duke/ripcord/blob/main/Sources/Ripcord/Model.swift)を参考に、音声状態に合わせて起動用の hey sky と停止用の goodbye sky を切り替える。開始は英語または日本語、停止は英語の端末内認識を使う。停止の合言葉は off を呼ぶ。
 
+マイクの起動失敗と現在の認識タスクのエラーは、macOS の統合ログ（カテゴリ Wake）に記録する。NSError からドメインとコードだけを取り出し、説明文や認識結果を含めない。停止済みのタスクからの通知や正常終了は記録しない。
+
 ## 外部サービスとの連携方式
 
 MacBook の補助スクリプトは任意で Ethernet の復帰パケットを送信し、[リモートログイン](https://support.apple.com/ja-jp/guide/mac-help/mchlp1066/mac)でコマンドを呼び出す。[ネットワークからの復帰](https://support.apple.com/ja-jp/guide/mac-help/mh27905/mac)は環境依存なので、接続の再試行に上限を設ける。復帰後の表示には caffeinate を使う。

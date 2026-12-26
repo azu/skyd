@@ -286,3 +286,12 @@ private final class Fake: Driver {
     #expect(d.advance(1).sample.phase == .off)
     #expect(d.actions == [.finish])
 }
+
+@Test func wakeErrorsExcludePrivateDetails() {
+    let error = NSError(domain: "kAFAssistantErrorDomain", code: 1110,
+                        userInfo: [NSLocalizedDescriptionKey: "private speech", "phrase": "private phrase"])
+    #expect(Wake.Failure.recognition.message(error, locale: "ja-JP") ==
+            "stage=recognition locale=ja-JP domain=kAFAssistantErrorDomain code=1110 retry=2s")
+    #expect(Wake.Failure.microphone.message(NSError(domain: "NSOSStatusErrorDomain", code: -50), locale: "en-US") ==
+            "stage=microphone locale=en-US domain=NSOSStatusErrorDomain code=-50 retry=5s")
+}
