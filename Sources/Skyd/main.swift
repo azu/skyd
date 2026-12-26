@@ -26,7 +26,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if target.remote { self?.remote.send(target.command) }
         else { self?.submit(target.command) }
     }
-    var report = Report(sample: Observation(phase: .unknown, note: "確認中"))
+    var report = Report(sample: Observation(phase: .unknown, note: localized("確認中")))
     var startup = Startup()
     var settingsWindow: NSWindow?
     var displayTimer: Timer?
@@ -51,7 +51,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updater.start()
         if !Control().start(handler: { [weak self] cmd, reply in
             DispatchQueue.main.async { self?.submit(cmd, reply: reply) }
-        }) { issue = "ローカル操作の受付に失敗しました" }
+        }) { issue = localized("ローカル操作の受付に失敗しました") }
         remote.handle = { [weak self] command, reply in self?.submit(command, reply: reply) }
         remote.restore(local: phrase, localStop: stopPhrase)
         startup.observe(.unknown, at: now)
@@ -74,7 +74,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         let target = GetApplicationEventTarget()
         guard InstallEventHandler(target, handleKey, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil) == noErr
-        else { issue = "ショートカットを登録できません"; return }
+        else { issue = localized("ショートカットを登録できません"); return }
         shortcuts.register()
     }
 
@@ -135,7 +135,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             displayTimer = timer
         }
         if Date() < alertUntil { current.error = alertText }
-        let warning = authorized ? wake.issue : "メニューから操作権限を許可してください"
+        let warning = authorized ? wake.issue : localized("メニューから操作権限を許可してください")
         let visual = Display.make(current, wake: wake.listening, issue: warning, limit: limit,
                                   starting: startup.visible(at: time) && authorized,
                                   showSeconds: settings.bool(forKey: "showSeconds"),
@@ -158,7 +158,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let issue { item(issue) }
         if let note = report.error ?? wake.issue { item(note) }
         if !report.sample.note.isEmpty { item(report.sample.note) }
-        if !AXIsProcessTrusted() { item("アクセシビリティを許可…", #selector(permissions)) }
+        if !AXIsProcessTrusted() { item(localized("アクセシビリティを許可…"), #selector(permissions)) }
         menu.addItem(.separator())
         for key in VoiceKey.allCases {
             let shortcut = shortcuts.values[key] ?? .disabled
@@ -168,23 +168,23 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if remote.canSend {
             menu.addItem(.separator())
-            item("送信先　" + remote.config.host)
-            if !remote.message.isEmpty { item("前回の操作　" + remote.message) }
-            item("送信先の音声を開始", #selector(remoteStart))
-            item("送信先の音声だけ停止", #selector(remoteStop))
-            item("送信先の状態を確認", #selector(remoteStatus))
+            item(localized("送信先　") + remote.config.host)
+            if !remote.message.isEmpty { item(localized("前回の操作　") + remote.message) }
+            item(localized("送信先の音声を開始"), #selector(remoteStart))
+            item(localized("送信先の音声だけ停止"), #selector(remoteStop))
+            item(localized("送信先の状態を確認"), #selector(remoteStatus))
         } else if !remote.message.isEmpty { item(remote.message) }
-        item("受付時間　\(limit) 秒…", #selector(editLimit))
+        item(localized("受付時間　%@ 秒…", String(limit)), #selector(editLimit))
         menu.addItem(.separator())
         wakePermissions.sync()
-        item("合言葉で起動・音声停止", wakePermissions.requesting ? nil : #selector(toggleWake), wakePermissions.enabled)
+        item(localized("合言葉で起動・音声停止"), wakePermissions.requesting ? nil : #selector(toggleWake), wakePermissions.enabled)
         if wakePermissions.requesting {
-            item("許可を確認中…")
+            item(localized("許可を確認中…"))
         } else if let link = wakePermissions.access.settingsLink {
             item(link.title, #selector(openWakeSettings))
         }
-        item("起動「\(phrase)」を変更…", #selector(editPhrase))
-        item("音声停止「\(stopPhrase)」を変更…", #selector(editStopPhrase))
+        item(localized("起動「%@」を変更…", phrase), #selector(editPhrase))
+        item(localized("音声停止「%@」を変更…", stopPhrase), #selector(editStopPhrase))
         menu.addItem(.separator())
         let style = CornerStyle.current(settings)
         let styles = NSMenu()
@@ -194,18 +194,18 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             row.state = choice == style ? .on : .off
             row.representedObject = choice.rawValue
         }
-        item("画面の隅の表示")
+        item(localized("画面の隅の表示"))
         menu.items.last?.submenu = styles
         for option in DisplayOption.allCases {
             item(option.title, #selector(toggleDisplay(_:)), settings.bool(forKey: option.rawValue))
             menu.items.last?.representedObject = option.rawValue
         }
         menu.addItem(.separator())
-        item("ログイン時に起動", #selector(toggleLogin), SMAppService.mainApp.status == .enabled)
-        item("設定…", #selector(showSettings))
+        item(localized("ログイン時に起動"), #selector(toggleLogin), SMAppService.mainApp.status == .enabled)
+        item(localized("設定…"), #selector(showSettings))
         menu.items.last?.keyEquivalent = ","
         updater.addMenuItems(to: menu)
-        item("Skyd を終了", #selector(quit))
+        item(localized("Skyd を終了"), #selector(quit))
     }
 
     @objc func permissions() {
@@ -258,19 +258,19 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let input = NSTextField(string: value)
         input.frame.size = NSSize(width: 280, height: 26)
         alert.accessoryView = input
-        alert.addButton(withTitle: "保存")
-        alert.addButton(withTitle: "キャンセル")
+        alert.addButton(withTitle: localized("保存"))
+        alert.addButton(withTitle: localized("キャンセル"))
         alert.window.initialFirstResponder = input
         NSApp.activate(ignoringOtherApps: true)
         while alert.runModal() == .alertFirstButtonReturn {
             let text = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
             if validate(text) { return text }
-            alert.informativeText = "入力を確認してください。\n" + hint
+            alert.informativeText = localized("入力を確認してください。\n") + hint
         }
         return nil
     }
     @objc func editLimit() {
-        if let value = edit("受付時間（秒）", hint: "受付がこの時間続くと音声だけを止めます。1〜3600 の整数を入力してください。", value: String(limit),
+        if let value = edit(localized("受付時間（秒）"), hint: localized("受付がこの時間続くと音声だけを止めます。1〜3600 の整数を入力してください。"), value: String(limit),
                             validate: { (1...3600).contains(Int($0) ?? 0) }) {
             settings.set(Int(value), forKey: "seconds")
             tick()
@@ -280,8 +280,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func editStopPhrase() { editLocalPhrase(stopping: true) }
 
     private func editLocalPhrase(stopping: Bool) {
-        let title = stopping ? "音声停止の合言葉" : "起動の合言葉"
-        let hint = "英語または日本語で50文字以内。他の合言葉と区別できる言葉を選んでください。"
+        let title = stopping ? localized("音声停止の合言葉") : localized("起動の合言葉")
+        let hint = localized("英語または日本語で50文字以内。他の合言葉と区別できる言葉を選んでください。")
         if let value = edit(title, hint: hint, value: stopping ? stopPhrase : phrase, validate: { candidate in
             let start = stopping ? phrase : candidate
             let stop = stopping ? candidate : stopPhrase
@@ -306,7 +306,7 @@ if let argument = CommandLine.arguments.dropFirst().first, !argument.hasPrefix("
     exit(ok ? 0 : 1)
 }
 guard !NSScreen.screens.isEmpty else {
-    fputs("Skyd の起動にはディスプレイのあるログインセッションが必要です。\n", stderr)
+    fputs(localized("Skyd の起動にはディスプレイのあるログインセッションが必要です。\n"), stderr)
     exit(1)
 }
 let application = NSApplication.shared

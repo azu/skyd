@@ -108,12 +108,12 @@ final class Skydive: Driver {
         func unknown(_ reason: String) -> (Observation, [Action: AXUIElement]) {
             (Observation(phase: .unknown, pid: pid, note: reason), [:])
         }
-        guard trusted else { return unknown("アクセシビリティの許可が必要です") }
+        guard trusted else { return unknown(localized("アクセシビリティの許可が必要です")) }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.35)
         guard let bar: AXUIElement = app.attr(kAXMenuBarAttribute),
               let menu = bar.children.first(where: { ["Session", "セッション"].contains($0.title) })?.children.first
-        else { return unknown("Session メニューを確認できません") }
+        else { return unknown(localized("Session メニューを確認できません")) }
         var actions = [Action: AXUIElement]()
         var taskActive: Bool?
         for item in menu.children {
@@ -124,18 +124,18 @@ final class Skydive: Driver {
             default: break
             }
         }
-        guard let active = taskActive else { return unknown("タスク状態を確認できません") }
+        guard let active = taskActive else { return unknown(localized("タスク状態を確認できません")) }
         if actions[.start] != nil && actions[.mute] == nil {
             return (Observation(phase: active ? .taskOnly : .off, pid: pid), actions)
         }
         guard active, actions[.mute] != nil, actions[.start] == nil else {
-            return unknown("音声状態を確認できません")
+            return unknown(localized("音声状態を確認できません"))
         }
         let phase = indicators(app).phase
         let history = phase == .listening
             ? History.latest(in: home.appendingPathComponent("Library/Application Support/\(bundleID)/Tasks")) : nil
         return (Observation(phase: phase, pid: pid, activity: history,
-                            note: phase == .unverified ? "音声 ON   /   待機を判定できません" : ""), actions)
+                            note: phase == .unverified ? localized("音声 ON   /   待機を判定できません") : ""), actions)
     }
 
     func observe() -> Observation { snapshot().0 }

@@ -22,9 +22,9 @@ final class Wake {
 
         var hint: String {
             switch self {
-            case .microphone: return "マイクを開始できません"
-            case .recognition: return "合言葉の認識を再試行します"
-            case .settings: return "音声入力とSiriの設定を確認"
+            case .microphone: return localized("マイクを開始できません")
+            case .recognition: return localized("合言葉の認識を再試行します")
+            case .settings: return localized("音声入力とSiriの設定を確認")
             }
         }
 
@@ -74,14 +74,14 @@ final class Wake {
         stop()
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
               SFSpeechRecognizer.authorizationStatus() == .authorized else {
-            issue = "マイクと音声認識の許可が必要です"
+            issue = localized("マイクと音声認識の許可が必要です")
             return
         }
         let phrase = target.text
         let locale = phrase.allSatisfy(\.isASCII) ? "en-US" : "ja-JP"
         guard let service = SFSpeechRecognizer(locale: Locale(identifier: locale)),
               service.supportsOnDeviceRecognition, service.isAvailable else {
-            issue = "端末内の音声認識が使えません（\(locale)）"
+            issue = localized("端末内の音声認識が使えません（%@）", locale)
             retry = Date().addingTimeInterval(10)
             return
         }
@@ -89,7 +89,7 @@ final class Wake {
         let node = mic.inputNode
         let format = node.outputFormat(forBus: 0)
         guard format.sampleRate > 0 && format.channelCount > 0 else {
-            issue = "マイクが見つかりません"
+            issue = localized("マイクが見つかりません")
             retry = Date().addingTimeInterval(5)
             return
         }

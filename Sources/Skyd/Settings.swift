@@ -7,9 +7,9 @@ enum CornerStyle: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .card: return "カード"
-        case .icon: return "アイコンのみ"
-        case .hidden: return "非表示"
+        case .card: return localized("カード")
+        case .icon: return localized("アイコンのみ")
+        case .hidden: return localized("非表示")
         }
     }
 
@@ -23,10 +23,10 @@ enum DisplayOption: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .showSeconds: return "受付中の残り秒数を表示"
-        case .edges: return "外枠で残り時間を表示"
-        case .wakeBorder: return "合言葉待ちに紫の外枠を表示"
-        case .large: return "大きく表示"
+        case .showSeconds: return localized("受付中の残り秒数を表示")
+        case .edges: return localized("外枠で残り時間を表示")
+        case .wakeBorder: return localized("合言葉待ちに紫の外枠を表示")
+        case .large: return localized("大きく表示")
         }
     }
 
@@ -61,22 +61,22 @@ private struct ShortcutSettings: View {
         Section {
             ForEach(VoiceKey.allCases, id: \.self) { key in
                 LabeledContent(key.title) {
-                    Button(shortcuts.values[key]?.label ?? "なし") { shortcuts.record(key) }
+                    Button(shortcuts.values[key]?.label ?? localized("なし")) { shortcuts.record(key) }
                     Menu {
-                        Button("無効にする") { shortcuts.assign(.disabled, to: key) }
-                        Button("初期値に戻す（\(key.standard.label)）") { shortcuts.assign(key.standard, to: key) }
+                        Button(localized("無効にする")) { shortcuts.assign(.disabled, to: key) }
+                        Button(localized("初期値に戻す（%@）", key.standard.label)) { shortcuts.assign(key.standard, to: key) }
                     } label: {
                         Image(systemName: "ellipsis.circle")
-                    }.menuStyle(.borderlessButton).fixedSize().accessibilityLabel(key.title + "のオプション")
+                    }.menuStyle(.borderlessButton).fixedSize().accessibilityLabel(key.title + localized("のオプション"))
                 }
                 if let error = shortcuts.errors[key] {
                     Text(error).foregroundStyle(.red)
                 }
             }
         } header: {
-            Label("キーボードショートカット", systemImage: "keyboard")
+            Label(localized("キーボードショートカット"), systemImage: "keyboard")
         } footer: {
-            Text("キーの表示をクリックして変更します。Esc でキャンセルできます。")
+            Text(localized("キーの表示をクリックして変更します。Esc でキャンセルできます。"))
         }
     }
 }
@@ -95,63 +95,63 @@ private struct SettingsView: View {
     var body: some View {
         Form {
             Section {
-                Picker("画面の隅の表示", selection: $style) {
+                Picker(localized("画面の隅の表示"), selection: $style) {
                     ForEach(CornerStyle.allCases, id: \.self) { Text($0.title).tag($0) }
                 }.pickerStyle(.segmented).onChange(of: style) { app.render() }
                 ForEach(DisplayOption.allCases, id: \.self) { option in
                     DisplayToggle(option) { [unowned app] in app.render() }
                         .disabled((option == .wakeBorder && !edges) || (option == .showSeconds && style != .card))
                 }
-                Picker("表示位置", selection: $corner) {
+                Picker(localized("表示位置"), selection: $corner) {
                     ForEach(CardCorner.allCases, id: \.self) { Text($0.title).tag($0) }
                 }.onChange(of: corner) { app.render() }
             } header: {
-                Label("画面表示", systemImage: "display")
+                Label(localized("画面表示"), systemImage: "display")
             } footer: {
-                Text("外枠だけを残すには「非表示」を選びます。状態や警告はメニューバーでも確認できます。")
+                Text(localized("外枠だけを残すには「非表示」を選びます。状態や警告はメニューバーでも確認できます。"))
             }
 
             Section {
-                LabeledContent("受付時間") {
-                    Button("\(seconds) 秒…") { app.editLimit() }
+                LabeledContent(localized("受付時間")) {
+                    Button(localized("%@ 秒…", String(seconds))) { app.editLimit() }
                 }
             } header: {
-                Label("自動停止", systemImage: "timer")
+                Label(localized("自動停止"), systemImage: "timer")
             } footer: {
-                Text("次の指示を待つ時間が過ぎると、音声だけを止めます。")
+                Text(localized("次の指示を待つ時間が過ぎると、音声だけを止めます。"))
             }
 
             Section {
-                Toggle("合言葉で起動・音声停止", isOn: Binding(
+                Toggle(localized("合言葉で起動・音声停止"), isOn: Binding(
                     get: { permissions.enabled }, set: { value in if value != permissions.enabled { app.toggleWake() } }
                 )).disabled(permissions.requesting)
                 if permissions.requesting {
-                    Text("許可を確認中…")
+                    Text(localized("許可を確認中…"))
                 } else if let link = permissions.access.settingsLink {
                     Button(link.title) { app.openWakeSettings() }
                 }
-                LabeledContent("起動の合言葉") {
+                LabeledContent(localized("起動の合言葉")) {
                     Button { app.editPhrase() } label: {
                         Text(phrase + "…").lineLimit(1).frame(maxWidth: 220, alignment: .trailing)
                     }
                 }
-                LabeledContent("音声停止の合言葉") {
+                LabeledContent(localized("音声停止の合言葉")) {
                     Button { app.editStopPhrase() } label: {
                         Text(stopPhrase + "…").lineLimit(1).frame(maxWidth: 220, alignment: .trailing)
                     }
                 }
             } header: {
-                Label("合言葉", systemImage: "mic")
+                Label(localized("合言葉"), systemImage: "mic")
             } footer: {
-                Text("オンにすると、音声 OFF の間もマイクで合言葉を待ちます。")
+                Text(localized("オンにすると、音声 OFF の間もマイクで合言葉を待ちます。"))
             }
 
             RemoteSettings(app: app)
 
             ShortcutSettings(shortcuts: app.shortcuts)
 
-            Section("起動") {
-                Toggle("ログイン時に起動", isOn: Binding(
+            Section(localized("起動")) {
+                Toggle(localized("ログイン時に起動"), isOn: Binding(
                     get: { login == .enabled },
                     set: { _ in
                         app.toggleLogin()
@@ -159,7 +159,7 @@ private struct SettingsView: View {
                     }
                 ))
                 if login == .requiresApproval {
-                    Button("システム設定でログイン項目を許可…") {
+                    Button(localized("システム設定でログイン項目を許可…")) {
                         SMAppService.openSystemSettingsLoginItems()
                     }
                 }
@@ -176,7 +176,7 @@ extension App {
     @objc func showSettings() {
         if settingsWindow == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(app: self, permissions: wakePermissions)))
-            window.title = "Skyd の設定"
+            window.title = localized("Skyd の設定")
             window.styleMask = [.titled, .closable, .resizable]
             window.isReleasedWhenClosed = false
             window.contentMinSize = NSSize(width: 420, height: 320)

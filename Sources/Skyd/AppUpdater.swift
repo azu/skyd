@@ -27,15 +27,15 @@ import Sparkle
 
     func addMenuItems(to menu: NSMenu) {
         guard controller != nil else { return }
-        let check = NSMenuItem(title: "アップデートを確認…", action: #selector(checkForUpdates), keyEquivalent: "")
-        let automatic = NSMenuItem(title: "アップデートを自動で確認", action: #selector(toggleChecks), keyEquivalent: "")
-        let install = NSMenuItem(title: "アップデートを自動でインストール", action: #selector(toggleInstallation), keyEquivalent: "")
+        let check = NSMenuItem(title: localized("アップデートを確認…"), action: #selector(checkForUpdates), keyEquivalent: "")
+        let automatic = NSMenuItem(title: localized("アップデートを自動で確認"), action: #selector(toggleChecks), keyEquivalent: "")
+        let install = NSMenuItem(title: localized("アップデートを自動でインストール"), action: #selector(toggleInstallation), keyEquivalent: "")
         for item in [check, automatic, install] {
             item.target = self
             menu.addItem(item)
         }
         checkItem = check
-        if reminder { check.title = "アップデートがあります…" }
+        if reminder { check.title = localized("アップデートがあります…") }
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
@@ -71,7 +71,7 @@ import Sparkle
 
     func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
         reminder = true
-        checkItem?.title = "アップデートがあります…"
+        checkItem?.title = localized("アップデートがあります…")
     }
 
     func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) {
@@ -82,6 +82,6 @@ import Sparkle
 
     private func resetReminder() {
         reminder = false
-        checkItem?.title = "アップデートを確認…"
+        checkItem?.title = localized("アップデートを確認…")
     }
 }

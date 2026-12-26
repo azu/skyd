@@ -10,13 +10,15 @@ Skyd is an unofficial Mac menu bar app for ChatGPT’s Skydive. Start voice inpu
 
 ![Skyd shows the start of the countdown and 48 seconds remaining above, and work resuming and wake phrase detection below.](docs/images/skyd-states.png)
 
-**Green (受付中)** means you can speak. The bright border shrinks clockwise as time runs out. **Blue (処理中)** means Skydive is working. The timer pauses and resets to the full interval when Skydive is ready for your next instruction.
+**Green (Listening)** means you can speak. The bright border shrinks clockwise as time runs out. **Blue (Working)** means Skydive is working. The timer pauses and resets to the full interval when Skydive is ready for your next instruction.
+
+Skyd follows the language you choose in macOS. The interface supports English and Japanese. Changing the interface language keeps your wake phrases and shortcuts.
 
 ## Install Skyd
 
 1. Connect a microphone and [set up Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows).
 2. Unzip **Skyd.zip** from the [latest release](https://github.com/azu/skyd/releases/latest). Move `Skyd.app` to the Applications folder in your home directory (`~/Applications`) and open it. If you’re updating, quit Skyd and move the old copy aside first.
-3. Open **Skyd → アクセシビリティを許可…** (Allow Accessibility) in the menu bar. Grant Skyd permission to control Skydive. To start Skyd automatically, turn on ログイン時に起動 (Launch at Login).
+3. Open **Skyd → Allow Accessibility…** in the menu bar. Grant Skyd permission to control Skydive. To start Skyd automatically, turn on Launch at Login.
 
 **To upgrade from v0.2.0 or earlier**, quit Skyd and install the new app at the same path. Starting with v0.2.0, releases use a fixed self-signed certificate. You do not need to import a certificate or sign the app on your Mac mini. When switching from v0.1.2 or earlier or from a local build, check Accessibility, Microphone, and Speech Recognition permissions. macOS decides whether permissions carry over.
 
@@ -52,55 +54,55 @@ For step 2, save `Skyd.zip` and `Skyd.zip.sha256` from the same release to `~/Do
 
 Starting with v0.3.0, release builds use [Sparkle](https://sparkle-project.org/documentation/customization/) to check daily and download signed updates in the background. Updates normally install when you quit Skyd. **Muting voice keeps Skyd running.** Each Mac updates independently.
 
-Use アップデートを確認… (Check for Updates) in the menu bar to check now. アップデートを自動で確認 (Automatically Check) and アップデートを自動でインストール (Automatically Install) are both on by default. Manual checks still work with automatic checks off. Network or signature failures leave the current version in place. Local builds and SkydPreview omit the update menu.
+Use Check for Updates… in the menu bar to check now. Automatically Check for Updates and Automatically Install Updates are both on by default. Manual checks still work with automatic checks off. Network or signature failures leave the current version in place. Local builds and SkydPreview omit the update menu.
 
 ## Try the keyboard shortcuts
 
-1. Press **⌃⌥S** (Control + Option + S) to start voice input. Wait for 起動中 (Starting) to turn green and show 受付中 (Listening), then speak.
-2. Press **⌃⌥D** to stop voice input while Skydive keeps working. Look for 音声 OFF (Voice Off) and タスク継続 (Task Still Running).
+1. Press **⌃⌥S** (Control + Option + S) to start voice input. Wait for Starting to turn green and show Listening, then speak.
+2. Press **⌃⌥D** to stop voice input while Skydive keeps working. Look for Voice Off and Task active.
 
 When the countdown expires, Skyd uses the same Stop Voice action. This also works if you started voice input directly in Skydive. Quitting Skyd stops monitoring.
 
-To try auto-stop, set 受付時間 (Listening Time) to 10 seconds in the menu bar and wait while the indicator is green.
+To try auto-stop, set Listening Time to 10 seconds in the menu bar and wait while the indicator is green.
 
 ## Settings
 
-Open **Skyd → 設定…** (Settings) from the menu bar. Changes made directly in the menu also appear here.
+Open **Skyd → Settings…** from the menu bar. Changes made directly in the menu also appear here.
 
-- **Show only a status icon** by choosing アイコンのみ (Icon Only) under 画面の隅の表示 (Corner Display). A green microphone means listening, a blue waveform means working, and a purple ear means waiting for a wake phrase. The icon has no text or digits. Turn off Screen Border to hide the border too.
-- **Hide the border only while waiting for a wake phrase** by turning off 合言葉待ちに紫の外枠を表示 (Purple Wake Border). The green countdown border stays enabled.
-- **Keep only the border** by choosing 非表示 (Hidden) for Corner Display and leaving Screen Border on.
+- **Show only a status icon** by choosing Icon Only under Corner Display. A green microphone means listening, a blue waveform means working, and a purple ear means waiting for a wake phrase. The icon has no text or digits. Turn off Screen Border to hide the border too.
+- **Hide the border only while waiting for a wake phrase** by turning off Show Purple Border in Wake Standby. The green countdown border stays enabled.
+- **Keep only the border** by choosing Hidden for Corner Display and leaving Screen Border on.
 - **Hide all overlays** by choosing Hidden and turning Screen Border off. Auto-stop keeps working. Check the menu bar for status and warnings.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| 画面の隅の表示 (Corner Display) | Card | Choose Card, Icon Only, or Hidden. |
-| 受付中の残り秒数を表示 (Seconds Remaining) | On | Shows the countdown digits on the card while listening. |
-| 外枠で残り時間を表示 (Screen Border) | On | Controls all screen borders, including the purple one. |
-| 合言葉待ちに紫の外枠を表示 (Purple Wake Border) | On | Shows a steady purple border while waiting for a wake phrase. There is no countdown. |
-| 大きく表示 (Large Display) | Off | Enlarges the card or icon and thickens the border. |
-| 表示位置 (Position) | Top right | Choose any of the four corners of the main display. |
-| 音声を開始 (Start Voice) | ⌃⌥S | Change the shortcut for starting voice input. |
-| 音声だけ停止 (Stop Voice) | ⌃⌥D | Change the shortcut for stopping voice input while a task continues. |
-| 受付時間 (Listening Time) | 120 seconds | Sets the idle interval before voice input stops, from 1 to 3,600 seconds. |
-| 合言葉で起動・音声停止 (Use Wake Phrases) | Off | Listens for the start phrase even when voice input is off. |
-| 起動の合言葉 (Start Phrase) | hey sky | Accepts up to 50 characters in English or Japanese. |
-| 音声停止の合言葉 (Stop Phrase) | goodbye sky | Up to 50 characters in English or Japanese. Mutes voice while tasks continue. |
-| この Mac の役割 (Remote Role) | Off | Choose 送信 (Send) on the controller and 受信 (Receive) on the other Mac. |
-| 接続先 (Destination) | Empty | Hostname or IP address of the receiving Mac. |
-| 復帰用 MAC アドレス (Wake Address) | Empty | Optionally send a wake packet on the local LAN when starting voice. |
-| 接続キー (Connection Key) | Unset | Generate on the receiver, paste on the sender. Stored in Keychain. |
-| 送信先の起動語・停止語 (Remote Phrases) | hey mini / goodbye mini | Choose phrases distinct from the local ones. |
-| ポート (Port) | 49573 | Use the same TCP port on both Macs. |
-| ログイン時に起動 (Launch at Login) | Off | Starts Skyd when you log in. |
+| Corner Display | Card | Choose Card, Icon Only, or Hidden. |
+| Show Seconds Remaining | On | Shows the countdown digits on the card while listening. |
+| Show Time Remaining on Screen Border | On | Controls all screen borders, including the purple one. |
+| Show Purple Border in Wake Standby | On | Shows a steady purple border while waiting for a wake phrase. There is no countdown. |
+| Large Display | Off | Enlarges the card or icon and thickens the border. |
+| Position | Top right | Choose any of the four corners of the main display. |
+| Start Voice | ⌃⌥S | Change the shortcut for starting voice input. |
+| Mute Voice | ⌃⌥D | Change the shortcut for stopping voice input while a task continues. |
+| Listening Time | 120 seconds | Sets the idle interval before voice input stops, from 1 to 3,600 seconds. |
+| Use Wake Phrases | Off | Listens for the start phrase even when voice input is off. |
+| Start Phrase | hey sky | Accepts up to 50 characters in English or Japanese. |
+| Stop Phrase | goodbye sky | Up to 50 characters in English or Japanese. Mutes voice while tasks continue. |
+| This Mac’s Role | Off | Choose Send on the controller and Receive on the other Mac. |
+| Destination | Empty | Hostname or IP address of the receiving Mac. |
+| Wake MAC Address | Empty | Optionally send a wake packet on the local LAN when starting voice. |
+| Connection Key | Unset | Generate on the receiver, paste on the sender. Stored in Keychain. |
+| Remote Start Phrase / Remote Stop Phrase | hey mini / goodbye mini | Choose phrases distinct from the local ones. |
+| Port | 49573 | Use the same TCP port on both Macs. |
+| Launch at Login | Off | Starts Skyd when you log in. |
 
 ### Change a shortcut
 
-Under 設定… → キーボードショートカット (Keyboard Shortcuts), click the current shortcut. Hold Control, Option, or Command and press a letter, a digit, Space, or F1–F12. You can also add Shift. Press Esc to cancel. If registration fails, the previous shortcut stays in place. Use the … menu beside either shortcut to disable it or restore the default.
+Under Settings… → Keyboard Shortcuts, click the current shortcut. Hold Control, Option, or Command and press a letter, a digit, Space, or F1–F12. You can also add Shift. Press Esc to cancel. If registration fails, the previous shortcut stays in place. Use the … menu beside either shortcut to disable it or restore the default.
 
 ## Start and stop by voice
 
-Turn on 合言葉で起動・音声停止 (Use Wake Phrases) in the menu and grant microphone and speech recognition permissions. Wake phrases are off by default. The checkmark appears only after both permissions are granted. If you denied or revoked access, use マイクのアクセスを許可… (Microphone) or 音声認識を許可… (Speech Recognition) in the menu or settings, grant access in System Settings, then turn wake phrases on again.
+Turn on Use Wake Phrases in the menu and grant microphone and speech recognition permissions. Wake phrases are off by default. The checkmark appears only after both permissions are granted. If you denied or revoked access, use Allow Microphone Access… or Allow Speech Recognition… in the menu or settings, grant access in System Settings, then turn wake phrases on again.
 
 | Action | Phrase | Default shortcut | Remote command |
 | --- | --- | --- | --- |
@@ -108,7 +110,7 @@ Turn on 合言葉で起動・音声停止 (Use Wake Phrases) in the menu and gra
 | Stop voice input only | goodbye sky | ⌃⌥D | `off` |
 | Check status | None | Menu bar | `status` |
 
-When you see 合言葉待ち (Waiting for Wake Phrase), say “hey sky.” Wait for green before giving your instruction. Customize both phrases under 設定… → 合言葉. For example, set 音声停止の合言葉 to “mute sky” to mute voice with that phrase. [On-device recognition](https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition) must be available for en-US for English or ja-JP for Japanese.
+When you see Wake Standby, say “hey sky.” Wait for green before giving your instruction. Customize both phrases under Settings… → Wake Phrases. For example, set Stop Phrase to “mute sky” to mute voice with that phrase. [On-device recognition](https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition) must be available for en-US for English or ja-JP for Japanese.
 
 With wake phrases enabled, Skyd uses the microphone even when Skydive voice input is off. Audio from a video can trigger a phrase. Skyd cannot hear you while your Mac sleeps.
 
@@ -116,17 +118,17 @@ With wake phrases enabled, Skyd uses the microphone even when Skydive voice inpu
 
 ### Voice input stays on
 
-停止保留 (Auto-stop Paused) means voice input is on but Skyd cannot tell whether Skydive is waiting. 確認不能 (Status Unknown) means Skyd cannot read the voice state. Check Skydive directly. Skyd reads the Session menu and indicators such as “Listening.” The Skydive version, interface language, or panel visibility can affect detection. Skyd also checks local history entry types, timestamps, and line numbers for recent activity. It does not record audio or collect the text of your requests.
+Mute on Hold (Auto-stop Paused) means voice input is on but Skyd cannot tell whether Skydive is waiting. Unknown means Skyd cannot read the voice state. Check Skydive directly. Skyd reads the Session menu and indicators such as “Listening.” The Skydive version, interface language, or panel visibility can affect detection. Skyd also checks local history entry types, timestamps, and line numbers for recent activity. It does not record audio or collect the text of your requests.
 
 ### Wake phrases don’t work
 
-If you see **音声入力とSiriの設定を確認** (Check Dictation and Siri), check microphone and speech recognition permissions, then follow these steps.
+If you see **Check Dictation and Siri settings**, check microphone and speech recognition permissions, then follow these steps.
 
 1. Turn on [Dictation](https://support.apple.com/en-us/guide/mac-help/mh40584/27/mac/27) in System Settings → Keyboard. For the default phrases, check that you can dictate in English (US).
 2. If Dictation is already on, check whether Siri is enabled in System Settings.
-3. Skyd retries after about 30 seconds. With voice input off, look for 合言葉待ち (Waiting for Wake Phrase).
+3. Skyd retries after about 30 seconds. With voice input off, look for Wake Standby.
 
-If this persists or you see 合言葉の認識を再試行します (Retrying Speech Recognition), check the last 10 minutes of logs on the Mac running Skyd.
+If this persists or you see Retrying wake phrase recognition, check the last 10 minutes of logs on the Mac running Skyd.
 
 ```sh
 /usr/bin/log show --last 10m --style compact --predicate 'subsystem == "com.github.azu.skyd" AND category == "Wake"'
@@ -138,15 +140,15 @@ If this persists or you see 合言葉の認識を再試行します (Retrying Sp
 
 Say **hey sky** to use the MacBook or **hey mini** to start voice on the Mac mini. Keep Skyd running in a logged-in session on both Macs. This setup works without SSH or Shortcuts.
 
-1. **Mac mini** — In 設定… → リモート操作, select 受信 (Receive) and click リモート設定を保存 (Save). Once you see 受信待ち, click 接続キーをコピー (Copy Key). Leave wake phrases off here to avoid double triggers.
-2. **MacBook** — Select 送信 (Send), enter the Mac mini’s hostname or IP and paste the key. Save and click 接続を確認 (Check Connection) to read the remote state without starting voice. Allow local network access and incoming connections if macOS prompts you.
+1. **Mac mini** — In Settings… → Remote Control, select Receive and click Save Remote Settings. Once you see Ready for connections, click Copy Connection Key. Leave wake phrases off here to avoid double triggers.
+2. **MacBook** — Select Send, enter the Mac mini’s hostname or IP and paste the key. Save and click Check Connection to read the remote state without starting voice. Allow local network access and incoming connections if macOS prompts you.
 3. Enable wake phrases on the MacBook. Say **hey mini**, wait for the green listening indicator on the Mac mini, then speak into **the Mac mini’s microphone**. Skyd does not forward audio. **Goodbye mini** mutes the remote Mac and **goodbye sky** mutes the local Mac. Tasks continue on each Mac.
 
 The menu also lets you start, mute and check the remote Mac. It shows the last result. If connection fails, check the port and key. Remote phrases use the local recognizer’s language, so try the English defaults first.
 
 **To wake a sleeping Mac**, enable Wake for network access on the Mac mini and enter its Ethernet MAC address on the MacBook. Wake requires a supported setup on the same LAN. The screen stays locked. You can use a [Tailscale](https://tailscale.com/blog/wake-on-lan-tailscale-upsnap) IP or MagicDNS name to reach an awake Mac. Leave the wake address empty when connecting from another network.
 
-The receiver listens on the selected port across network interfaces, including interfaces outside Tailscale. Anyone with the key and network access can control voice. Transfer the key privately. Use キーを再生成 to revoke the old key, or save オフ to stop listening for connections.
+The receiver listens on the selected port across network interfaces, including interfaces outside Tailscale. Anyone with the key and network access can control voice. Transfer the key privately. Use Regenerate Key… to revoke the old key, or save Off to stop listening for connections.
 
 ## Control your Mac mini from Shortcuts on a MacBook
 

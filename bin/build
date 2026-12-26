@@ -37,6 +37,8 @@ app="$stage/$(basename "$dest")"
 mkdir -p "$app/Contents/MacOS"
 plist="$app/Contents/Info.plist"
 cp Resources/Info.plist "$plist"
+mkdir -p "$app/Contents/Resources"
+cp -R Resources/*.lproj "$app/Contents/Resources/"
 if [[ "$mode" == preview ]]; then
     plutil -replace CFBundleIdentifier -string com.github.azu.skyd.preview "$plist"
     plutil -replace CFBundleName -string SkydPreview "$plist"

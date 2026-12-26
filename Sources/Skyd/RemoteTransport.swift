@@ -135,7 +135,7 @@ final class RemoteRequest {
         self.completion = completion
         connect()
         DispatchQueue.main.asyncAfter(deadline: .now() + (command == .on ? 20 : 6)) { [weak self] in
-            if self?.sent == false { self?.finish("接続できません。接続先・キー・受信設定を確認してください") }
+            if self?.sent == false { self?.finish(localized("接続できません。接続先・キー・受信設定を確認してください")) }
         }
     }
 
@@ -160,28 +160,28 @@ final class RemoteRequest {
             guard let self, let client, self.connection === client else { return }
             switch state {
             case .ready:
-                guard !self.sent, RemoteWire.authenticated(client) else { self.finish("認証できません"); return }
+                guard !self.sent, RemoteWire.authenticated(client) else { self.finish(localized("認証できません")); return }
                 guard let code = RemoteWire.commands.firstIndex(of: self.command) else {
-                    self.finish("未対応の操作です"); return
+                    self.finish(localized("未対応の操作です")); return
                 }
                 self.sent = true
                 client.send(content: Data([UInt8(code)]), completion: .contentProcessed { error in
-                    if error != nil { self.finish("送信結果を確認できません") }
+                    if error != nil { self.finish(localized("送信結果を確認できません")) }
                 })
                 client.receive(minimumIncompleteLength: 1, maximumLength: 1) { data, _, _, _ in
                     guard let byte = data?.first, RemoteWire.phases.indices.contains(Int(byte)) else {
-                        self.finish("接続済み・操作結果を確認できません"); return
+                        self.finish(localized("接続済み・操作結果を確認できません")); return
                     }
                     self.finish(RemoteWire.phases[Int(byte)].rawValue)
                 }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 21) { [weak self] in self?.finish("応答がありません。状態を確認してください") }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 21) { [weak self] in self?.finish(localized("応答がありません。状態を確認してください")) }
             case .failed, .waiting:
-                if self.sent { self.finish("操作結果を確認できません"); return }
+                if self.sent { self.finish(localized("操作結果を確認できません")); return }
                 if self.command == .on && self.attempts < 6 {
                     self.connection = nil
                     client.cancel()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.connect() }
-                } else { self.finish("接続できません。接続先・キー・受信設定を確認してください") }
+                } else { self.finish(localized("接続できません。接続先・キー・受信設定を確認してください")) }
             default: break
             }
         }

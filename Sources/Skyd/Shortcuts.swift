@@ -3,7 +3,7 @@ import Carbon
 
 enum VoiceKey: UInt32, CaseIterable {
     case start = 1, stop
-    var title: String { self == .start ? "音声を開始" : "音声だけ停止" }
+    var title: String { self == .start ? localized("音声を開始") : localized("音声だけ停止") }
     var key: String { self == .start ? "startShortcut" : "stopShortcut" }
     var standard: Shortcut {
         Shortcut(code: self == .start ? kVK_ANSI_S : kVK_ANSI_D, modifiers: controlKey | optionKey)
@@ -43,7 +43,7 @@ struct Shortcut: Codable, Equatable {
     }
 
     var label: String {
-        guard let name = Self.keys[code] else { return "なし" }
+        guard let name = Self.keys[code] else { return localized("なし") }
         return [(controlKey,"⌃"), (optionKey,"⌥"), (shiftKey,"⇧"), (cmdKey,"⌘")]
             .filter { modifiers & $0.0 != 0 }.map { $0.1 }.joined() + name
     }
@@ -69,7 +69,7 @@ final class Shortcuts: ObservableObject {
 
     func assign(_ shortcut: Shortcut, to key: VoiceKey) {
         if shortcut != .disabled && values.contains(where: { $0.key != key && $0.value == shortcut }) {
-            errors[key] = "もう一方の操作で使用中です"
+            errors[key] = localized("もう一方の操作で使用中です")
             return
         }
         if values[key] == shortcut && refs[key] != nil { errors[key] = nil; return }
@@ -80,7 +80,7 @@ final class Shortcuts: ObservableObject {
                   mask & UInt32(controlKey | optionKey | cmdKey) != 0,
                   RegisterEventHotKey(UInt32(shortcut.code), mask, id, GetApplicationEventTarget(), 0, &newRef) == noErr,
                   newRef != nil else {
-                errors[key] = "\(shortcut.label) を登録できません。別のキーを選んでください。"
+                errors[key] = localized("%@ を登録できません。別のキーを選んでください。", shortcut.label)
                 return
             }
         }
@@ -93,16 +93,16 @@ final class Shortcuts: ObservableObject {
 
     func intercept(_ key: VoiceKey) -> Bool {
         guard let recording else { return false }
-        recording.informativeText = "「\(key.title)」に割り当て済みです。別の組み合わせを押してください。"
+        recording.informativeText = localized("「%@」に割り当て済みです。別の組み合わせを押してください。", key.title)
         return true
     }
 
     func record(_ key: VoiceKey) {
         let alert = NSAlert()
-        alert.messageText = "「\(key.title)」のショートカット"
-        let hint = "⌃、⌥、⌘ のいずれかと英数字、スペース、F1〜F12 を押してください。⇧ も併用できます。"
+        alert.messageText = localized("「%@」のショートカット", key.title)
+        let hint = localized("⌃、⌥、⌘ のいずれかと英数字、スペース、F1〜F12 を押してください。⇧ も併用できます。")
         alert.informativeText = hint
-        alert.addButton(withTitle: "キャンセル").keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: localized("キャンセル")).keyEquivalent = "\u{1b}"
         recording = alert
         var candidate: Shortcut?
         let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in

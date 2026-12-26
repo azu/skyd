@@ -22,8 +22,8 @@ enum WakeAccess: Equatable {
 
     var settingsLink: (title: String, pane: String)? {
         switch self {
-        case .blockedMicrophone: return ("マイクのアクセスを許可…", "Privacy_Microphone")
-        case .blockedSpeech: return ("音声認識を許可…", "Privacy_SpeechRecognition")
+        case .blockedMicrophone: return (localized("マイクのアクセスを許可…"), "Privacy_Microphone")
+        case .blockedSpeech: return (localized("音声認識を許可…"), "Privacy_SpeechRecognition")
         default: return nil
         }
     }

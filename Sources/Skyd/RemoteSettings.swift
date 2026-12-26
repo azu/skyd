@@ -32,30 +32,30 @@ struct RemoteSettings: View {
 
     var body: some View {
         Section {
-            Picker("この Mac の役割", selection: $draft.mode) {
-                Text("オフ").tag(RemoteConfig.Mode.disabled)
-                Text("送信").tag(RemoteConfig.Mode.send)
-                Text("受信").tag(RemoteConfig.Mode.receive)
+            Picker(localized("この Mac の役割"), selection: $draft.mode) {
+                Text(localized("オフ")).tag(RemoteConfig.Mode.disabled)
+                Text(localized("送信")).tag(RemoteConfig.Mode.send)
+                Text(localized("受信")).tag(RemoteConfig.Mode.receive)
             }.pickerStyle(.segmented).onChange(of: draft.mode) { input = ""; error = "" }
             if draft.mode == .send {
-                TextField("接続先", text: $draft.host, prompt: Text("ホスト名または IP"))
-                TextField("復帰用 MAC アドレス", text: $draft.mac, prompt: Text("任意・同じ LAN 内"))
-                SecureField("接続キー", text: $input, prompt: Text("空欄で保存済みのキーを使用"))
-                TextField("送信先の起動語", text: $draft.start)
-                TextField("送信先の停止語", text: $draft.stop)
-                Text("声で操作するには上の「合言葉で起動・音声停止」をオンにします。手元の合言葉と同じ認識言語を使います。")
+                TextField(localized("接続先"), text: $draft.host, prompt: Text(localized("ホスト名または IP")))
+                TextField(localized("復帰用 MAC アドレス"), text: $draft.mac, prompt: Text(localized("任意・同じ LAN 内")))
+                SecureField(localized("接続キー"), text: $input, prompt: Text(localized("空欄で保存済みのキーを使用")))
+                TextField(localized("送信先の起動語"), text: $draft.start)
+                TextField(localized("送信先の停止語"), text: $draft.stop)
+                Text(localized("声で操作するには上の「合言葉で起動・音声停止」をオンにします。手元の合言葉と同じ認識言語を使います。"))
                     .foregroundStyle(.secondary)
             }
             if draft.mode == .receive {
-                LabeledContent("この Mac のホスト名", value: ProcessInfo.processInfo.hostName)
+                LabeledContent(localized("この Mac のホスト名"), value: ProcessInfo.processInfo.hostName)
                     .textSelection(.enabled)
-                Text("保存後、接続キーをコピーして送信側に貼り付けます。キーを知っている人はこの Mac の音声を操作できます。")
+                Text(localized("保存後、接続キーをコピーして送信側に貼り付けます。キーを知っている人はこの Mac の音声を操作できます。"))
                     .foregroundStyle(.secondary)
                 HStack {
-                    Button("接続キーをコピー") { remote.copyKey() }
-                    Button("キーを再生成…") { rotate = true }
-                        .confirmationDialog("以前のキーは使えなくなります。送信側にも新しいキーを設定してください。", isPresented: $rotate) {
-                            Button("再生成", role: .destructive) {
+                    Button(localized("接続キーをコピー")) { remote.copyKey() }
+                    Button(localized("キーを再生成…")) { rotate = true }
+                        .confirmationDialog(localized("以前のキーは使えなくなります。送信側にも新しいキーを設定してください。"), isPresented: $rotate) {
+                            Button(localized("再生成"), role: .destructive) {
                                 input = RemoteKey.generate().base64EncodedString()
                                 save()
                                 input = ""
@@ -64,22 +64,22 @@ struct RemoteSettings: View {
                 }.disabled(modified || !remote.canCopy)
             }
             if draft.mode != .disabled {
-                TextField("ポート", text: $draft.port)
+                TextField(localized("ポート"), text: $draft.port)
             }
             HStack {
-                Button("リモート設定を保存") { save() }
+                Button(localized("リモート設定を保存")) { save() }
                 if modified {
-                    Button("変更を戻す") { draft = remote.config; input = ""; error = "" }
+                    Button(localized("変更を戻す")) { draft = remote.config; input = ""; error = "" }
                 } else if remote.canSend {
-                    Button("接続を確認") { remote.send(.status) }.disabled(remote.busy)
+                    Button(localized("接続を確認")) { remote.send(.status) }.disabled(remote.busy)
                 }
             }
             if !error.isEmpty { Text(error).foregroundStyle(.red) }
             if !remote.message.isEmpty { Text(remote.message).textSelection(.enabled) }
         } header: {
-            Label("リモート操作", systemImage: "network")
+            Label(localized("リモート操作"), systemImage: "network")
         } footer: {
-            Text("変更は保存後に反映されます。2台で同じポートを指定してください。")
+            Text(localized("変更は保存後に反映されます。2台で同じポートを指定してください。"))
         }
     }
 }

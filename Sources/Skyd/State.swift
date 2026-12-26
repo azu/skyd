@@ -133,7 +133,7 @@ final class Supervisor {
         if result.phase.confirms(action) { return read(result) }
         if !sent && automatic && result != sample { return read(result) }
         var report = read(result)
-        report.error = action == .start ? "音声開始を確認できません" : "停止を確認できません"
+        report.error = action == .start ? localized("音声開始を確認できません") : localized("停止を確認できません")
         return report
     }
 
@@ -141,16 +141,16 @@ final class Supervisor {
         var sample = driver.observe()
         if command == .on {
             guard driver.trusted else {
-                return Report(sample: sample, error: "アクセシビリティの許可が必要です")
+                return Report(sample: sample, error: localized("アクセシビリティの許可が必要です"))
             }
             if sample.phase == .closed || sample.phase == .unknown {
-                guard sample.phase != .closed || driver.launch() else { return Report(sample: sample, error: "Skydive を起動できません") }
+                guard sample.phase != .closed || driver.launch() else { return Report(sample: sample, error: localized("Skydive を起動できません")) }
                 let end = now() + 10
                 repeat {
                     sleep()
                     sample = driver.observe()
                 } while (sample.phase == .closed || sample.phase == .unknown) && now() < end
-                guard sample.phase != .closed else { return Report(sample: sample, error: "起動がタイムアウトしました") }
+                guard sample.phase != .closed else { return Report(sample: sample, error: localized("起動がタイムアウトしました")) }
             }
             if sample.phase.voice == false { return perform(.start, sample) }
         }

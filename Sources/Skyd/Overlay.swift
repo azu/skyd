@@ -14,25 +14,25 @@ struct Display {
     static func make(_ r: Report, wake: Bool, issue: String?, limit: Int = Countdown.defaultSeconds, starting: Bool = false,
                      showSeconds: Bool = true, wakeBorder: Bool = true, stopPhrase: String = WakePhrase.defaultStop) -> Self {
         let orange = NSColor(srgbRed: 1, green: 0.68, blue: 0.24, alpha: 1)
-        let voiceDetail = wake ? "音声 ON   /   \(stopPhrase)" : "SKYDIVE   /   音声 ON"
+        let voiceDetail = wake ? localized("音声 ON   /   %@", stopPhrase) : localized("SKYDIVE   /   音声 ON")
         if let warning = r.error ?? (r.sample.phase.voice == true ? nil : issue) {
-            return Self(title: "要確認", symbol: "exclamationmark.triangle.fill", color: orange, detail: warning)
+            return Self(title: localized("要確認"), symbol: "exclamationmark.triangle.fill", color: orange, detail: warning)
         }
         if starting {
-            return Self(title: "起動中", symbol: "ellipsis.circle.fill", color: .systemCyan, detail: "SKYDIVE   /   準備中")
+            return Self(title: localized("起動中"), symbol: "ellipsis.circle.fill", color: .systemCyan, detail: localized("SKYDIVE   /   準備中"))
         }
         switch r.sample.phase {
         case .listening:
-            return Self(title: "受付中", symbol: "mic.fill", color: .init(srgbRed: 0.25, green: 1, blue: 0.68, alpha: 1),
+            return Self(title: localized("受付中"), symbol: "mic.fill", color: .init(srgbRed: 0.25, green: 1, blue: 0.68, alpha: 1),
                         detail: issue ?? voiceDetail, seconds: r.remaining, showSeconds: showSeconds)
         case .working:
-            return Self(title: "処理中", symbol: "waveform", color: .systemCyan, detail: issue ?? voiceDetail, seconds: limit)
+            return Self(title: localized("処理中"), symbol: "waveform", color: .systemCyan, detail: issue ?? voiceDetail, seconds: limit)
         case .unverified, .unknown:
-            return Self(title: r.sample.phase == .unknown ? "確認不能" : "停止保留", symbol: "questionmark.circle.fill",
+            return Self(title: r.sample.phase == .unknown ? localized("確認不能") : localized("停止保留"), symbol: "questionmark.circle.fill",
                         color: orange, detail: r.sample.note)
         case .taskOnly, .closed, .off:
-            let detail = r.sample.phase == .taskOnly ? "タスク継続" : (r.sample.phase == .closed ? "未起動" : "停止中")
-            return Self(title: wake ? "合言葉待ち" : "音声 OFF", symbol: wake ? "ear" : "mic.slash.fill",
+            let detail = r.sample.phase == .taskOnly ? localized("タスク継続") : (r.sample.phase == .closed ? localized("未起動") : localized("停止中"))
+            return Self(title: wake ? localized("合言葉待ち") : localized("音声 OFF"), symbol: wake ? "ear" : "mic.slash.fill",
                         color: wake ? .systemPurple : .lightGray, detail: "SKYDIVE   /   " + detail, border: wake && wakeBorder)
         }
     }
@@ -103,10 +103,10 @@ enum CardCorner: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .topLeft: return "左上"
-        case .topRight: return "右上"
-        case .bottomLeft: return "左下"
-        case .bottomRight: return "右下"
+        case .topLeft: return localized("左上")
+        case .topRight: return localized("右上")
+        case .bottomLeft: return localized("左下")
+        case .bottomRight: return localized("右下")
         }
     }
 

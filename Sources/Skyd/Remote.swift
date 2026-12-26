@@ -18,22 +18,22 @@ struct RemoteConfig: Codable, Equatable {
 
     func problem(local: String, localStop: String = WakePhrase.defaultStop) -> String? {
         guard mode != .disabled else { return nil }
-        guard endpointPort != nil else { return "ポートは 1〜65535 で指定してください" }
+        guard endpointPort != nil else { return localized("ポートは 1〜65535 で指定してください") }
         guard mode == .send else { return nil }
         guard !host.isEmpty, host.utf8.count <= 253,
               host.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || ".-:".contains($0)) }) else {
-            return "ホスト名または IP アドレスを入力してください"
+            return localized("ホスト名または IP アドレスを入力してください")
         }
-        guard mac.isEmpty || WakePacket.make(mac) != nil else { return "Ethernet MAC アドレスは xx:xx:xx:xx:xx:xx 形式です" }
+        guard mac.isEmpty || WakePacket.make(mac) != nil else { return localized("Ethernet MAC アドレスは xx:xx:xx:xx:xx:xx 形式です") }
         let phrases = [start, stop, local, localStop]
         for (index, phrase) in phrases.prefix(2).enumerated() {
             let key = WakePhrase.normalize(phrase)
-            guard !key.isEmpty, phrase.count <= 50 else { return "合言葉は50文字以内で入力してください" }
+            guard !key.isEmpty, phrase.count <= 50 else { return localized("合言葉は50文字以内で入力してください") }
             for (other, value) in phrases.enumerated() where other != index {
                 let normalized = WakePhrase.normalize(value)
                 if WakePhrase.matches(value, phrase: phrase) || WakePhrase.matches(phrase, phrase: value)
                     || key.hasPrefix(normalized) || normalized.hasPrefix(key) {
-                    return "この Mac と送信先の起動・停止には重ならない合言葉を指定してください"
+                    return localized("この Mac と送信先の起動・停止には重ならない合言葉を指定してください")
                 }
             }
         }
@@ -100,12 +100,12 @@ final class Remote: ObservableObject {
         config = saved
         guard saved.mode != .disabled else { return }
         if let problem = saved.problem(local: local, localStop: localStop) { message = problem; return }
-        guard let secret = RemoteKey.load(saved.mode) else { message = "接続キーを再設定してください"; return }
+        guard let secret = RemoteKey.load(saved.mode) else { message = localized("接続キーを再設定してください"); return }
         apply(saved, secret)
     }
 
     func save(_ value: RemoteConfig, input: String, local: String, localStop: String) -> String? {
-        guard !busy || value.mode == .disabled else { return "通信中です。完了後に保存してください" }
+        guard !busy || value.mode == .disabled else { return localized("通信中です。完了後に保存してください") }
         if let problem = value.problem(local: local, localStop: localStop) { return problem }
         var secret: Data?
         if value.mode != .disabled {
@@ -114,8 +114,8 @@ final class Remote: ObservableObject {
                 if secret == nil { secret = RemoteKey.load(value.mode) }
                 if secret == nil && value.mode == .receive { secret = RemoteKey.generate() }
             } else { secret = RemoteKey.decode(input) }
-            guard let secret else { return "受信側でコピーした接続キーを入力してください" }
-            if (secret != key || value.mode != config.mode) && !RemoteKey.save(secret, mode: value.mode) { return "キーチェーンに保存できません" }
+            guard let secret else { return localized("受信側でコピーした接続キーを入力してください") }
+            if (secret != key || value.mode != config.mode) && !RemoteKey.save(secret, mode: value.mode) { return localized("キーチェーンに保存できません") }
         }
         UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: "remoteConfig")
         apply(value, secret)
@@ -131,7 +131,7 @@ final class Remote: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 60) {
             if pasteboard.changeCount == change { pasteboard.clearContents() }
         }
-        message = "接続キーをコピーしました（60秒後に消去）"
+        message = localized("接続キーをコピーしました（60秒後に消去）")
     }
 
     private func apply(_ value: RemoteConfig, _ secret: Data?) {
@@ -156,18 +156,18 @@ final class Remote: ObservableObject {
                 self?.handle?(command, reply)
             }
             server = receiver
-            message = "受信を準備中"
+            message = localized("受信を準備中")
             receiver.listener.stateUpdateHandler = { [weak self, weak receiver] state in
                 guard let self, let receiver, self.server === receiver else { return }
                 switch state {
-                case .ready: self.message = "受信待ち"
-                case .waiting: self.message = "ネットワークを待っています"
-                case .failed: self.message = "受信できません。ポートとネットワークの許可を確認してください"
+                case .ready: self.message = localized("受信待ち")
+                case .waiting: self.message = localized("ネットワークを待っています")
+                case .failed: self.message = localized("受信できません。ポートとネットワークの許可を確認してください")
                 default: break
                 }
             }
             receiver.listener.start(queue: .main)
-        } catch { message = "受信を開始できません" }
+        } catch { message = localized("受信を開始できません") }
     }
 
     func send(_ command: Command) {
@@ -177,18 +177,18 @@ final class Remote: ObservableObject {
             // Never let a pending wake retry turn voice on after a stop.
             if request.command == .on && request.sent {
                 pendingStop = true
-                message = "開始の結果を待って音声を停止します"
+                message = localized("開始の結果を待って音声を停止します")
                 return
             }
             request.cancel()
         }
         if let packet = config.packet(for: command), !WakePacket.send(packet) {
-            message = "復帰パケットを送れません。ネットワークを確認してください"
+            message = localized("復帰パケットを送れません。ネットワークを確認してください")
             return
         }
         let client = RemoteRequest(host: config.host, port: port, key: key, command: command)
         request = client
-        message = "接続中…"
+        message = localized("接続中…")
         busy = true
         client.start { [weak self] result in
             guard let self else { return }
@@ -200,13 +200,13 @@ final class Remote: ObservableObject {
                 return
             }
             switch Phase(rawValue: result) {
-            case .closed: self.message = "接続済み・Skydive 未起動"
-            case .off: self.message = "音声 OFF"
-            case .taskOnly: self.message = "音声 OFF・タスク継続"
-            case .listening: self.message = "受付中"
-            case .working: self.message = "処理中"
-            case .unverified: self.message = "音声 ON・待機を判定できません"
-            case .unknown: self.message = "接続済み・状態を判定できません"
+            case .closed: self.message = localized("接続済み・Skydive 未起動")
+            case .off: self.message = localized("音声 OFF")
+            case .taskOnly: self.message = localized("音声 OFF・タスク継続")
+            case .listening: self.message = localized("受付中")
+            case .working: self.message = localized("処理中")
+            case .unverified: self.message = localized("音声 ON・待機を判定できません")
+            case .unknown: self.message = localized("接続済み・状態を判定できません")
             case nil: self.message = result
             }
         }

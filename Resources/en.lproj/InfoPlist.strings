@@ -1,0 +1,3 @@
+"NSLocalNetworkUsageDescription" = "Skyd uses the local network to wake another Mac, start or mute voice and check its status.";
+"NSMicrophoneUsageDescription" = "Skyd uses the microphone to listen for wake phrases that start or mute Skydive.";
+"NSSpeechRecognitionUsageDescription" = "Skyd recognizes wake phrases on this Mac.";

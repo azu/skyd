@@ -43,21 +43,21 @@ struct Control {
     }
 
     func request(_ command: Command) -> (Bool, String) {
-        let missing = (false, "Skyd.app を同じユーザーで起動してください")
+        let missing = (false, localized("Skyd.app を同じユーザーで起動してください"))
         guard privateDirectory else { return missing }
         let fd = pipeFD(path, O_WRONLY | O_NONBLOCK)
         guard fd >= 0 else { return missing }
         defer { close(fd) }
         let id = UUID().uuidString
         let replyPath = directory + "/" + id
-        guard mkfifo(replyPath, 0o600) == 0 else { return (false, "応答用パイプを作成できません") }
+        guard mkfifo(replyPath, 0o600) == 0 else { return (false, localized("応答用パイプを作成できません")) }
         defer { unlink(replyPath) }
         let reply = pipeFD(replyPath, O_RDWR | O_NONBLOCK)
-        guard reply >= 0 else { return (false, "応答用パイプを開けません") }
+        guard reply >= 0 else { return (false, localized("応答用パイプを開けません")) }
         defer { close(reply) }
-        guard send(id + " " + command.rawValue, fd) else { return (false, "要求を送信できません") }
+        guard send(id + " " + command.rawValue, fd) else { return (false, localized("要求を送信できません")) }
         var item = pollfd(fd: reply, events: Int16(POLLIN), revents: 0)
-        guard poll(&item, 1, 20_000) > 0, let line = readLine(reply) else { return (false, "Skyd が応答しません") }
+        guard poll(&item, 1, 20_000) > 0, let line = readLine(reply) else { return (false, localized("Skyd が応答しません")) }
         return (line.hasPrefix("ok "), line)
     }
 
