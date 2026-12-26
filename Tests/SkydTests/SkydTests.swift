@@ -318,13 +318,40 @@ private final class Fake: Driver {
     #expect(settings.bool(forKey: "showCard"))
     #expect(settings.bool(forKey: "edges"))
     settings.set(false, forKey: "showCard")
-    settings.set(true, forKey: "bottom")
+    settings.set(CardCorner.bottomLeft.rawValue, forKey: "cardCorner")
     let restored = try #require(UserDefaults(suiteName: name))
     DisplayOption.register(in: restored)
     #expect(!restored.bool(forKey: "showCard"))
     #expect(restored.bool(forKey: "edges"))
-    #expect(restored.bool(forKey: "bottom"))
+    #expect(CardCorner.current(restored) == .bottomLeft)
     restored.set(false, forKey: "edges")
     restored.set(true, forKey: "showCard")
     #expect(!restored.bool(forKey: "edges"))
+}
+
+@Test func cardUsesAllFourVisibleCorners() {
+    let bounds = CGRect(x: 10, y: 30, width: 1000, height: 800)
+    let size = CGSize(width: 342, height: 104)
+    #expect(CardCorner.allCases.map { $0.frame(in: bounds, size: size).origin } == [
+        CGPoint(x: 34, y: 702), CGPoint(x: 644, y: 702),
+        CGPoint(x: 34, y: 54), CGPoint(x: 644, y: 54)
+    ])
+}
+
+@Test func shortcutDefaultsValidationAndDisable() throws {
+    let name = "SkydTests." + UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let keys = Shortcuts(defaults: defaults)
+    #expect(keys.values[.start]?.label == "⌃⌥S")
+    #expect(keys.values[.stop]?.label == "⌃⌥D")
+    #expect(Shortcut.capture(code: 1, flags: [.shift]) == nil)
+    #expect(Shortcut.capture(code: 1, flags: [.command, .shift])?.label == "⇧⌘S")
+    keys.assign(VoiceKey.stop.standard, to: .start)
+    #expect(keys.errors[.start] != nil)
+    #expect(keys.values[.start] == VoiceKey.start.standard)
+    keys.assign(.disabled, to: .start)
+    let restored = Shortcuts(defaults: defaults)
+    #expect(restored.values[.start] == .disabled)
+    #expect(restored.values[.stop] == VoiceKey.stop.standard)
 }

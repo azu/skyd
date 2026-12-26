@@ -70,17 +70,23 @@ Open **Skyd → 設定…** (Settings) from the menu bar. Changes made directly 
 | 受付中の残り秒数を表示 (Seconds Remaining) | On | Shows the countdown digits on the card while listening. |
 | 外枠で残り時間を表示 (Screen Border) | On | Shows the status color and time remaining around the screen. |
 | 大きく表示 (Large Display) | Off | Enlarges the card and thickens the border. |
-| 右下に表示 (Bottom Right) | Off | Moves the card from the upper right to the lower right of the main display. |
+| カードの位置 (Card Position) | Top right | Choose any of the four corners of the main display. |
+| 音声を開始 (Start Voice) | ⌃⌥S | Change the shortcut for starting voice input. |
+| 音声だけ停止 (Stop Voice) | ⌃⌥D | Change the shortcut for stopping voice input while a task continues. |
 | 受付時間 (Listening Time) | 120 seconds | Sets the idle interval before voice input stops, from 1 to 3,600 seconds. |
 | 合言葉で起動・音声停止 (Use Wake Phrases) | Off | Listens for the start phrase even when voice input is off. |
 | 起動の合言葉 (Start Phrase) | hey sky | Accepts up to 50 characters in English or Japanese. The stop phrase is always “goodbye sky.” |
 | ログイン時に起動 (Launch at Login) | Off | Starts Skyd when you log in. |
 
+### Change a shortcut
+
+Under 設定… → キーボードショートカット (Keyboard Shortcuts), click the current shortcut. Hold Control, Option, or Command and press a letter, a digit, Space, or F1–F12. You can also add Shift. Press Esc to cancel. If registration fails, the previous shortcut stays in place. Use the … menu beside either shortcut to disable it or restore the default.
+
 ## Start and stop by voice
 
 Turn on 合言葉で起動・音声停止 (Use Wake Phrases) in the menu and grant microphone and speech recognition permissions. Wake phrases are off by default.
 
-| Action | Phrase | Shortcut | Remote command |
+| Action | Phrase | Default shortcut | Remote command |
 | --- | --- | --- | --- |
 | Start voice input | hey sky | ⌃⌥S | `on` |
 | Stop voice input only | goodbye sky | ⌃⌥D | `off` |

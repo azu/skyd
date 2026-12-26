@@ -84,6 +84,32 @@ enum ScreenBorder {
     }
 }
 
+enum CardCorner: String, CaseIterable {
+    case topLeft, topRight, bottomLeft, bottomRight
+
+    var title: String {
+        switch self {
+        case .topLeft: return "左上"
+        case .topRight: return "右上"
+        case .bottomLeft: return "左下"
+        case .bottomRight: return "右下"
+        }
+    }
+
+    static func current(_ defaults: UserDefaults) -> Self {
+        defaults.string(forKey: "cardCorner").flatMap(Self.init(rawValue:))
+            ?? .topRight
+    }
+
+    func frame(in visible: CGRect, size: CGSize) -> CGRect {
+        let left = self == .topLeft || self == .bottomLeft
+        let bottom = self == .bottomLeft || self == .bottomRight
+        return CGRect(x: left ? visible.minX + 24 : visible.maxX - size.width - 24,
+                      y: bottom ? visible.minY + 24 : visible.maxY - size.height - 24,
+                      width: size.width, height: size.height)
+    }
+}
+
 final class Overlay {
     private let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                                 backing: .buffered, defer: false)
@@ -111,7 +137,7 @@ final class Overlay {
         }
     }
 
-    func draw(_ status: Display, deadline: TimeInterval?, limit: Int, large: Bool, bottom: Bool, edges: Bool, showCard: Bool) {
+    func draw(_ status: Display, deadline: TimeInterval?, limit: Int, large: Bool, corner: CardCorner, edges: Bool, showCard: Bool) {
         guard let screen = NSScreen.screens.first else { return }
         let frame = screen.frame
         if panel.frame != frame { panel.setFrame(frame, display: true) }
@@ -129,9 +155,7 @@ final class Overlay {
                 badge = host
             }
             let visible = screen.visibleFrame.offsetBy(dx: -frame.minX, dy: -frame.minY)
-            badge?.frame = CGRect(x: visible.maxX - size.width - 24,
-                                  y: bottom ? visible.minY + 24 : visible.maxY - size.height - 24,
-                                  width: size.width, height: size.height)
+            badge?.frame = corner.frame(in: visible, size: size)
         }
         let width: CGFloat = large ? 12 : 8
         let box = root.bounds.insetBy(dx: width / 2, dy: width / 2)

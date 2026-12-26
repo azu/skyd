@@ -8,7 +8,8 @@ private func handleKey(_ next: EventHandlerCallRef?, _ event: EventRef?, _ conte
           GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                             nil, MemoryLayout<EventHotKeyID>.size, nil, &key) == noErr else { return OSStatus(eventNotHandledErr) }
     let app = Unmanaged<App>.fromOpaque(context).takeUnretainedValue()
-    app.submit(key.id == 1 ? .on : .off)
+    guard key.signature == 0x534B5944, let action = VoiceKey(rawValue: key.id) else { return OSStatus(eventNotHandledErr) }
+    if !app.shortcuts.intercept(action) { app.submit(action == .start ? .on : .off) }
     return noErr
 }
 
@@ -29,7 +30,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var issue: String?
     var alertUntil = Date.distantPast
     var alertText: String?
-    var keys = [EventHotKeyRef]()
+    let shortcuts = Shortcuts()
     var limit: Int { max(1, settings.integer(forKey: "seconds")) }
     var phrase: String { settings.string(forKey: "phrase") ?? "hey sky" }
 
@@ -64,13 +65,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let target = GetApplicationEventTarget()
         guard InstallEventHandler(target, handleKey, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil) == noErr
         else { issue = "ショートカットを登録できません"; return }
-        for (id, code) in [(1, kVK_ANSI_S), (2, kVK_ANSI_D)] {
-            var ref: EventHotKeyRef?
-            let key = EventHotKeyID(signature: 0x534B5944, id: UInt32(id))
-            if RegisterEventHotKey(UInt32(code), UInt32(controlKey | optionKey), key, target, 0, &ref) == noErr,
-               let ref { keys.append(ref) }
-            else { issue = "ショートカットが競合しています" }
-        }
+        shortcuts.register()
     }
 
     func tick() {
@@ -133,7 +128,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                   starting: startup.visible(at: time) && authorized,
                                   showSeconds: settings.bool(forKey: "showSeconds"))
         overlay.draw(visual, deadline: visual.seconds == nil ? nil : current.deadline, limit: limit, large: settings.bool(forKey: "large"),
-                     bottom: settings.bool(forKey: "bottom"), edges: settings.bool(forKey: "edges"),
+                     corner: CardCorner.current(settings), edges: settings.bool(forKey: "edges"),
                      showCard: settings.bool(forKey: "showCard"))
         status.button?.image = NSImage(systemSymbolName: visual.symbol, accessibilityDescription: visual.title)
         status.button?.toolTip = visual.title + "  " + visual.detail
@@ -152,8 +147,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !report.sample.note.isEmpty { item(report.sample.note) }
         if !AXIsProcessTrusted() { item("アクセシビリティを許可…", #selector(permissions)) }
         menu.addItem(.separator())
-        item("音声を開始　⌃⌥S", #selector(startVoice))
-        item("音声だけ停止　⌃⌥D", #selector(stopVoice))
+        for key in VoiceKey.allCases {
+            let shortcut = shortcuts.values[key] ?? .disabled
+            let suffix = shortcut == .disabled ? "" : "　" + shortcut.label
+            item(key.title + suffix, key == .start ? #selector(startVoice) : #selector(stopVoice))
+            if let error = shortcuts.errors[key] { item(error) }
+        }
         item("受付時間　\(limit) 秒…", #selector(editLimit))
         menu.addItem(.separator())
         item("合言葉で起動・音声停止", #selector(toggleWake), settings.bool(forKey: "wake"))

@@ -3,7 +3,7 @@ import ServiceManagement
 import SwiftUI
 
 enum DisplayOption: String, CaseIterable {
-    case showCard, showSeconds, edges, large, bottom
+    case showCard, showSeconds, edges, large
 
     var title: String {
         switch self {
@@ -11,7 +11,6 @@ enum DisplayOption: String, CaseIterable {
         case .showSeconds: return "受付中の残り秒数を表示"
         case .edges: return "外枠で残り時間を表示"
         case .large: return "大きく表示"
-        case .bottom: return "右下に表示"
         }
     }
 
@@ -37,11 +36,39 @@ private struct DisplayToggle: View {
     }
 }
 
+private struct ShortcutSettings: View {
+    @ObservedObject var shortcuts: Shortcuts
+
+    var body: some View {
+        Section {
+            ForEach(VoiceKey.allCases, id: \.self) { key in
+                LabeledContent(key.title) {
+                    Button(shortcuts.values[key]?.label ?? "なし") { shortcuts.record(key) }
+                    Menu {
+                        Button("無効にする") { shortcuts.assign(.disabled, to: key) }
+                        Button("初期値に戻す（\(key.standard.label)）") { shortcuts.assign(key.standard, to: key) }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }.menuStyle(.borderlessButton).fixedSize().accessibilityLabel(key.title + "のオプション")
+                }
+                if let error = shortcuts.errors[key] {
+                    Text(error).foregroundStyle(.red)
+                }
+            }
+        } header: {
+            Label("キーボードショートカット", systemImage: "keyboard")
+        } footer: {
+            Text("キーの表示をクリックして変更します。Esc でキャンセルできます。")
+        }
+    }
+}
+
 private struct SettingsView: View {
     unowned let app: App
     @AppStorage("seconds") private var seconds = Countdown.defaultSeconds
     @AppStorage("phrase") private var phrase = "hey sky"
     @AppStorage("wake") private var wake = false
+    @AppStorage("cardCorner") private var corner = CardCorner.topRight
     @State private var login = SMAppService.mainApp.status
 
     var body: some View {
@@ -50,6 +77,9 @@ private struct SettingsView: View {
                 ForEach(DisplayOption.allCases, id: \.self) { option in
                     DisplayToggle(option) { [unowned app] in app.render() }
                 }
+                Picker("カードの位置", selection: $corner) {
+                    ForEach(CardCorner.allCases, id: \.self) { Text($0.title).tag($0) }
+                }.onChange(of: corner) { app.render() }
             } header: {
                 Label("画面表示", systemImage: "display")
             } footer: {
@@ -81,6 +111,8 @@ private struct SettingsView: View {
             } footer: {
                 Text("オンにすると、音声 OFF の間もマイクで合言葉を待ちます。")
             }
+
+            ShortcutSettings(shortcuts: app.shortcuts)
 
             Section("起動") {
                 Toggle("ログイン時に起動", isOn: Binding(
