@@ -1,24 +1,29 @@
 # Skyd
 
-Mac mini で ChatGPT の Skydive を呼び出し、音声待機が続いたら自動で音声だけを止める非公式の常駐 Mac アプリです。初期設定では、最後の操作を終えてから120秒で停止します。
+日本語 · [English](README.en.md)
+
+Mac mini の Skydive に声で検索を頼んで、そのまま席を離れたい。Skyd は、次の指示を待つ時間が **120秒** 続くと、音声だけを自動で止めます。検索などのタスクは続きます。
+
+Skyd は ChatGPT の Skydive を操作する非公式の Mac 用メニューバーアプリです。キーボードや合言葉で音声を開始でき、離れた場所からでも画面の色で話しかけるタイミングが分かります。
+
+**[最新版をダウンロード](https://github.com/azu/skyd/releases/latest)** · Apple Silicon 搭載 Mac · macOS 26 以降
 
 ![Skyd の表示例。上段は受付開始と残り48秒、下段は操作再開と合言葉待ち](docs/images/skyd-states.png)
 
-緑の「受付中」が話しかける目印です。明るい外枠が時計回りに減り、次の操作で一周分に戻ります。処理中は青で設定秒数を表示し、再び受付中になるとカウントダウンが始まります。画像は表示部品を縮小した画面例です。
+**緑の「受付中」** が話しかける目印です。明るい外枠が時計回りに短くなり、残り時間を示します。**青の「処理中」** はカウントダウンが止まります。作業が終わって「受付中」に戻ると、設定した秒数から数え直します。
 
-## Mac mini でセットアップ
+## インストール
 
-1. macOS 26 以降で ChatGPT の [Skydive の初期設定](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows)を済ませます。音声入力できるマイクを Mac mini に接続します。
-2. Xcode または Swift 6 と macOS 26 以降の SDK を用意し、下の手順で署名 ID を確認します。
-3. このリポジトリで `./bin/build install` を実行します。`~/Applications/Skyd.app` に配置して起動します。
-4. メニューバーの Skyd から「アクセシビリティを許可…」を開き、Skyd に許可を与えます。必要に応じて「ログイン時に起動」を有効にします。
-5. 「受付時間」で1〜3,600秒を指定します。「受付中の残り秒数を表示」をオフにすると、数字だけを隠せます。外枠の表示と自動停止の時刻は変わりません。「大きく表示」「右下に表示」「外枠で残り時間を表示」も変更できます。表示はメインディスプレイの右上が初期位置です。
+1. マイクを接続し、[Skydive の初期設定](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows)を済ませます。
+2. [最新リリース](https://github.com/azu/skyd/releases/latest)の **Skyd.zip** を展開し、`Skyd.app` をホームフォルダの「アプリケーション」（`~/Applications`）に移動して開きます。更新時は先に Skyd を終了し、古いアプリを退避してください。
+3. メニューバーの **Skyd → アクセシビリティを許可…** から、Skyd に Skydive の操作を許可します。毎回使う場合は「ログイン時に起動」もオンにします。
 
-### GitHub Releases からインストールする
+配布版は一時署名・未公証です。[macOS が起動を制限した場合の対処](https://support.apple.com/ja-jp/102445)を確認してください。更新後に権限の再許可が必要になることがあります。
 
-Apple Silicon 搭載の Mac では、手順2〜3の代わりに[最新リリース](https://github.com/azu/skyd/releases/latest)の `Skyd.zip` と `Skyd.zip.sha256` を `~/Downloads` に保存し、次のコマンドを実行できます。起動後は手順4に進みます。
+<details>
+<summary>ターミナルで ZIP を検証してインストールする場合</summary>
 
-配布版は一時署名・未公証です。次のコマンドは [macOS の初回起動時の保護](https://support.apple.com/ja-jp/102445)に使われる拡張属性 `com.apple.quarantine` だけを Skyd.app とその中身から削除します。配布元を信頼できる場合に限り実行してください。既存の Skyd.app は上書きしません。
+手順2の代わりに、同じリリースの `Skyd.zip` と `Skyd.zip.sha256` を `~/Downloads` に保存し、以下を実行します。配布元を信頼できる場合に限って使ってください。チェックサムを照合し、展開した Skyd.app とその中身から初回起動時の保護に使われる `com.apple.quarantine` だけを削除します。既存のアプリは上書きしません。起動したら手順3に進みます。
 
 ```sh
 (
@@ -39,56 +44,36 @@ Apple Silicon 搭載の Mac では、手順2〜3の代わりに[最新リリー�
 )
 ```
 
-### 署名と更新
+</details>
 
-```sh
-security find-identity -v -p codesigning
-./bin/build install
-```
+## まずはキーボードで試す
 
-Apple Development または Developer ID Application の同じ証明書を使います。複数ある場合は毎回 `SKYD_SIGN_IDENTITY="証明書のハッシュ" ./bin/build install` と指定してください。ローカル用に[キーチェーンアクセスで自己署名証明書を作成](https://support.apple.com/ja-jp/guide/keychain-access/kyca8916/mac)する場合は、用途をコード署名、名前を `Skyd Local` とし、有効な署名 ID として一覧に出ることを確認します。証明書や秘密鍵はリポジトリに入れません。
+1. **⌃⌥S**（Control + Option + S）で音声を開始します。「起動中」から緑の「受付中」に変わったら、Skydive に話しかけます。
+2. 作業を続けたまま話すのをやめたいときは **⌃⌥D** を押します。「音声 OFF」と「タスク継続」が表示されれば、音声だけが止まっています。
 
-**一時署名版からの移行**　Skyd を終了し、固定の署名 ID を用意してから `./bin/build install` を実行します。インストール先に一時署名版があると更新を中止するので、その場合だけ古いアプリを別の場所に退避します。以後は `~/Applications/Skyd.app` を使います。移行時は新しいアプリに対して[アクセシビリティを許可](https://support.apple.com/ja-jp/guide/mac-help/mh43185/mac)し、合言葉を使う場合はマイクと音声認識も確認してください。
+そのまま待っても、受付時間が過ぎると同じ「音声を停止」が実行されます。Skydive から直接始めた音声も対象です。Skyd を終了すると監視も止まります。
 
-更新前にはメニューから Skyd を終了します。更新時は同じ配置先と Bundle ID を使い、既存アプリと[署名要件](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements)が違う場合は上書きしません。権限の最終判断は macOS が行います。
+メニューバーの **受付時間** で1〜3,600秒に変更できます。動作をすぐに試すなら10秒に設定してみてください。表示はメイン画面の右上が初期位置です。「大きく表示」「右下に表示」「受付中の残り秒数を表示」「外枠で残り時間を表示」を切り替えても停止時刻は変わりません。
 
-`./bin/build` は `dist/Skyd.app`、`./bin/build install` は `~/Applications/Skyd.app` だけを更新します。署名 ID が見つからない場合は、どちらも既存のアプリを変更せずに中止します。
+## 声で開始・停止する
 
-証明書なしでの確認には `./bin/build preview` を使います。別の Bundle ID を持つ `dist/SkydPreview.app` が作成されます。確認版の権限は更新のたびに失われる場合があります。同じ Skydive を二重に操作しないよう、常用版と確認版を同時に起動しないでください。
+メニューの「合言葉で起動・音声停止」をオンにし、マイクと音声認識を許可します。合言葉は初期設定ではオフです。
 
-## CI で確認版を配布する
-
-[Skyd CI](.github/workflows/ci.yml) は macOS 26 以降の Apple Silicon 向けに **Skyd.app** を作成します。ローカルの SkydPreview.app とは別です。通常の Skyd と同じ設定と SSH 手順を使えます。
-
-この配布物は証明書を使わず一時署名した未公証版です。ダウンロード後に [macOS が起動を制限する](https://support.apple.com/ja-jp/102445)場合や、更新のたびにアクセシビリティなどの再許可が必要になる場合があります。利用中の常用版を意図せず置き換えないようにしてください。
-
-| 実行方法 | 結果 |
-| --- | --- |
-| プルリクエスト、main への push | テストとビルドを実行し、Skyd.zip と Skyd.zip.sha256 を Actions の成果物として保存 |
-| main で `draft`（既定）を選んで手動実行 | 同じ2ファイルを添付した未公開のプレリリース下書きを作成 |
-| main で `publish` を選んで手動実行 | 検査成功後、同じ2ファイルを通常の GitHub Release として公開 |
-| main 以外から手動実行 | テスト、ビルド、成果物の保存のみ |
-
-1. ワークフローを GitHub の既定ブランチに置きます。リポジトリの Actions で実行が許可されている必要があります。証明書や独自の Secrets の登録は不要です。
-2. 公開するバージョンを Resources/Info.plist の CFBundleShortVersionString に設定して main に反映します。
-3. Actions → Skyd CI → Run workflow で main を選びます。`publish` を選ぶと、CI が実行対象のコミットに `v0.1.0` のようなタグを付け、通常リリースを公開します。事前に内容を確認したい場合は `draft` を選ぶと `v0.1.0-preview.42` のように実行番号を付けた下書きで止まります。
-4. 既存のタグやリリースは上書きしません。添付途中で失敗した場合は、残った下書きを確認してください。配布ファイルを同じ場所に保存すると `shasum -a 256 -c Skyd.zip.sha256` で ZIP を検証できます。
-
-ローカルでのパッケージ確認は `./bin/package-ci` で行えます。`dist/ci/` にだけアプリと配布ファイルを出力し、GitHub には送信しません。
-
-## 操作
-
-| 目的 | Mac mini でのキー | 合言葉 | コマンド |
+| 操作 | 合言葉 | キー | リモートコマンド |
 | --- | --- | --- | --- |
-| 音声を開始 | ⌃⌥S | hey sky | on |
-| 音声だけ停止 | ⌃⌥D | goodbye sky | off |
-| 状態を確認 | メニュー | なし | status |
+| 音声を開始 | hey sky | ⌃⌥S | `on` |
+| 音声だけ停止 | goodbye sky | ⌃⌥D | `off` |
+| 状態を確認 | なし | メニューで確認 | `status` |
 
-- **手動停止**では実行中の検索などは続きます。音声 OFF になれば、自動停止のカウントは破棄します。
-- **自動停止**では、音声 ON のまま待機が続いたときに手動と同じ「音声を停止」（Stop Voice）を実行します。進行中のタスクはそのまま続きます。Skydive 本体から始めた音声も対象です。Skydive アプリは終了しません。
-- **合言葉**は初期無効です。「合言葉で起動・音声停止」を有効にすると、マイクと音声認識の許可を求めます。起動語は英語か日本語で変更できます。終了語は英語の goodbye sky です。英語は en-US、日本語は ja-JP の[端末内認識](https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition)が必要です。
-- 合言葉を有効にすると、音声 OFF でも Skyd がマイクを使います。「合言葉待ち」は Skydive が指示を聞いている状態とは異なります。動画の音声でも合言葉や指示が認識されることがあります。Mac mini のスリープ中には聞き取れません。
-- **停止保留**は音声 ON で待機を判定できない状態です。**確認不能**は音声状態も読み取れない状態です。放置せず Skydive 本体を確認してください。アプリを終了すると監視も終了します。
+「合言葉待ち」では Skyd がマイクを使っています。「hey sky」と呼びかけ、緑の「受付中」になってから指示を話します。起動語は英語か日本語に変更できます。停止語は英語の「goodbye sky」固定です。英語には en-US、日本語には ja-JP の[端末内認識](https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition)が必要です。
+
+合言葉を有効にすると、Skydive の音声が OFF でもマイクを使います。動画の音で反応することがあります。Mac のスリープ中は呼びかけに反応しません。
+
+## 困ったとき
+
+### 音声が自動で止まらない
+
+「停止保留」は音声 ON のまま待機を判定できない状態、「確認不能」は音声の状態を読み取れない状態です。Skydive 本体で音声を確認してください。Skyd は Session メニューと「Listening」などの表示を読み取るため、バージョンや言語、パネルの表示状態によっては判定できません。直近の操作の検出にはローカル履歴の種類・時刻・行番号も使います。録音や依頼本文の収集は行いません。
 
 ### 合言葉の認識エラーを調べる
 
@@ -110,7 +95,7 @@ Apple Development または Developer ID Application の同じ証明書を使い
 
 Mac mini で「システム設定」→「エネルギー」→[ネットワークアクセスによるスリープ解除](https://support.apple.com/ja-jp/guide/mac-help/mh27905/mac)を有効にします。「一般」→「共有」→[リモートログイン](https://support.apple.com/ja-jp/guide/mac-help/mchlp1066/mac)は必要なユーザーだけに許可します。Mac mini にログインした状態で Skyd を起動しておきます。
 
-MacBook から同じユーザーに SSH 鍵で接続できることを確認し、接続先を SSH 設定で `mini` とした場合の例です。シェルスクリプトは MacBook 側に `bin/skyd-remote` だけを置いて使えます。ショートカットの「シェルスクリプトを実行」にはスクリプトの絶対パスを指定します。
+MacBook から同じユーザーに SSH 鍵で接続できることを確認し、接続先を SSH 設定で `mini` とした場合の例です。シェルスクリプトは MacBook 側に [bin/skyd-remote](bin/skyd-remote) だけを置いて使えます。ショートカットの「シェルスクリプトを実行」にはスクリプトの絶対パスを指定します。
 
 ```sh
 ./bin/skyd-remote mini on
@@ -126,9 +111,51 @@ MacBook から同じユーザーに SSH 鍵で接続できることを確認し�
 ssh mini '~/Applications/Skyd.app/Contents/MacOS/Skyd on'
 ```
 
-## 確認方法と制約
+## ビルドと開発
 
-Skydive の Session メニューとランチャーの待機表示に依存しています。待機判定は英語の Listening など既知の表示に限定され、バージョン、言語、パネルの表示状態によって取得できないことがあります。直近の操作の検出にはローカル履歴の種類・時刻・行番号も使います。録音や依頼本文の収集は行いません。
+<details>
+<summary>ソースからのインストール、署名、テスト、リリース手順</summary>
+
+### ソースからインストールする
+
+Xcode または Swift 6 と macOS 26 以降の SDK を用意します。リポジトリのルートで署名 ID を確認してからビルドすると、`~/Applications/Skyd.app` が起動します。初回はメニューバーからアクセシビリティを許可してください。
+
+```sh
+security find-identity -v -p codesigning
+./bin/build install
+```
+
+Apple Development または Developer ID Application の同じ証明書を使います。複数ある場合は毎回 `SKYD_SIGN_IDENTITY="証明書のハッシュ" ./bin/build install` と指定してください。ローカル用に[キーチェーンアクセスで自己署名証明書を作成](https://support.apple.com/ja-jp/guide/keychain-access/kyca8916/mac)する場合は、用途をコード署名、名前を `Skyd Local` とし、有効な署名 ID として一覧に出ることを確認します。証明書や秘密鍵はリポジトリに入れません。
+
+**一時署名版からの移行**　Skyd を終了し、固定の署名 ID を用意してから `./bin/build install` を実行します。インストール先に一時署名版があると更新を中止するので、その場合だけ古いアプリを別の場所に退避します。以後は `~/Applications/Skyd.app` を使います。移行時は新しいアプリに対して[アクセシビリティを許可](https://support.apple.com/ja-jp/guide/mac-help/mh43185/mac)し、合言葉を使う場合はマイクと音声認識も確認してください。
+
+更新前にはメニューから Skyd を終了します。更新時は同じ配置先と Bundle ID を使い、既存アプリと[署名要件](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements)が違う場合は上書きしません。権限の最終判断は macOS が行います。
+
+`./bin/build` は `dist/Skyd.app`、`./bin/build install` は `~/Applications/Skyd.app` だけを更新します。署名 ID が見つからない場合は、どちらも既存のアプリを変更せずに中止します。
+
+証明書なしでの確認には `./bin/build preview` を使います。別の Bundle ID を持つ `dist/SkydPreview.app` が作成されます。確認版の権限は更新のたびに失われる場合があります。同じ Skydive を二重に操作しないよう、常用版と確認版を同時に起動しないでください。
+
+### CI で確認版を配布する
+
+[Skyd CI](.github/workflows/ci.yml) は macOS 26 以降の Apple Silicon 向けに **Skyd.app** を作成します。ローカルの SkydPreview.app とは別です。通常の Skyd と同じ設定と SSH 手順を使えます。
+
+この配布物は証明書を使わず一時署名した未公証版です。ダウンロード後に [macOS が起動を制限する](https://support.apple.com/ja-jp/102445)場合や、更新のたびにアクセシビリティなどの再許可が必要になる場合があります。利用中の常用版を意図せず置き換えないようにしてください。
+
+| 実行方法 | 結果 |
+| --- | --- |
+| プルリクエスト、main への push | テストとビルドを実行し、Skyd.zip と Skyd.zip.sha256 を Actions の成果物として保存 |
+| main で `draft`（既定）を選んで手動実行 | 同じ2ファイルを添付した未公開のプレリリース下書きを作成 |
+| main で `publish` を選んで手動実行 | 検査成功後、同じ2ファイルを通常の GitHub Release として公開 |
+| main 以外から手動実行 | テスト、ビルド、成果物の保存のみ |
+
+1. ワークフローを GitHub の既定ブランチに置きます。リポジトリの Actions で実行が許可されている必要があります。証明書や独自の Secrets の登録は不要です。
+2. 公開するバージョンを Resources/Info.plist の CFBundleShortVersionString に設定して main に反映します。
+3. Actions → Skyd CI → Run workflow で main を選びます。`publish` を選ぶと、CI が実行対象のコミットに `v0.1.0` のようなタグを付け、通常リリースを公開します。事前に内容を確認したい場合は `draft` を選ぶと `v0.1.0-preview.42` のように実行番号を付けた下書きで止まります。
+4. 既存のタグやリリースは上書きしません。添付途中で失敗した場合は、残った下書きを確認してください。配布ファイルを同じ場所に保存すると `shasum -a 256 -c Skyd.zip.sha256` で ZIP を検証できます。
+
+ローカルでのパッケージ確認は `./bin/package-ci` で行えます。`dist/ci/` にだけアプリと配布ファイルを出力し、GitHub には送信しません。
+
+### 動作確認
 
 初回は受付時間を短く設定して、次の順で確認します。
 
@@ -142,3 +169,5 @@ Skydive の Session メニューとランチャーの待機表示に依存して
 [Product](docs/products/skyd/product.md) · [Requirements](docs/products/skyd/features/voice/requirements.md) · [Design](docs/products/skyd/features/voice/design.md)
 
 確認版の配布については[配布要件](docs/products/skyd/features/distribution/requirements.md)と[配布設計](docs/products/skyd/features/distribution/design.md)を参照してください。
+
+</details>
