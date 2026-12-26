@@ -1,0 +1,77 @@
+# 確認版の配布の設計
+
+## このドキュメントについて
+
+[Skyd](../../product.md) の[確認版の配布](requirements.md)を、ビルドとリリース作成に権限を分けた GitHub Actions で実現する。
+
+### 対象読者
+
+Skyd のリリース担当者と CI の保守担当者。
+
+### 前提知識
+
+GitHub Actions は同じ実行内で[成果物をジョブ間で共有](https://docs.github.com/en/actions/tutorials/store-and-share-data)できる。
+
+### このドキュメントで扱わないこと
+
+正式な配布証明書の管理と公開後の更新配信。
+
+## 実装方針
+
+[macos-26 の arm64 ランナー](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)でテストと仕様検査を行う。既存ビルドの ci モードで出力を dist/ci に分離し、通常のアプリと同じ識別子で一時署名する。ditto で ZIP を作り、展開後のアプリ名、識別子、実行権限、アーキテクチャと署名を検査する。
+
+リリース用ジョブは、ビルド側が返した成果物 ID で ZIP と SHA-256 ファイルを取得する。チェックサムを再確認してから [GitHub CLI](https://cli.github.com/manual/gh_release_create) でリリースを作る。既定の draft では --draft と --prerelease を指定し、publish の場合だけ通常リリースを公開する。未知の値は拒否する。
+
+## アーキテクチャ・シーケンス図
+
+```mermaid
+sequenceDiagram
+    participant CI as ビルド
+    participant A as 成果物
+    participant D as リリース作成
+    participant R as GitHub Releases
+    CI->>A: 検査済み ZIP と SHA-256
+    opt main から手動実行した場合
+        D->>A: 成果物 ID を指定して取得
+        D->>D: SHA-256 を再確認
+        D->>R: 同じ ZIP と SHA-256 を添付して下書き作成または公開
+    end
+```
+
+## データモデル・ER 図
+
+通常リリースのタグはアプリのバージョンを使った vX.Y.Z とする。下書きのタグ候補は実行番号を加えた vX.Y.Z-preview.N とする。対象に実行時のコミット SHA を指定する。独立したデータベースを持たないため ER 図は省略する。
+
+## API・インターフェース
+
+プルリクエスト、main への push、[手動実行](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)を入口とする。リリース作成は main からの手動実行に限り、配布処理が並行しないようにする。対象タグや同名のリリースがあれば上書きせず停止する。
+
+## 外部サービスとの連携方式
+
+GitHub Actions の成果物保存と GitHub Releases のみを使う。macOS の署名コマンドに一時署名を明示し、キーチェーンの署名 ID を参照しない。
+
+## データの取り扱い設計
+
+ビルド出力から配布用の2ファイルだけを保存する。リリースの説明にはコミットと一時署名の制約を記載する。
+
+## 認証認可に関する特記事項
+
+通常ジョブは contents の読み取りに限定する。リリース用ジョブだけに contents の書き込みを許し、GitHub が実行時に提供するトークンを使う。
+
+## セキュリティ上の留意事項
+
+外部アクションはコミット SHA に固定する。リリース用ジョブはソースをチェックアウトせず、成果物の中身も実行しない。
+
+## デプロイに関する特記事項
+
+ワークフローを既定ブランチに置くと手動実行できる。ローカルの常用アプリを更新しない。
+
+## 検討した代替手段
+
+### 公開時の再ビルド
+
+配布物と検証対象に差が出るため、ビルド結果をそのまま転送する。
+
+## 未決事項
+
+なし。

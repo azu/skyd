@@ -1,0 +1,252 @@
+import AppKit
+import Carbon
+import ServiceManagement
+
+private func handleKey(_ next: EventHandlerCallRef?, _ event: EventRef?, _ context: UnsafeMutableRawPointer?) -> OSStatus {
+    var key = EventHotKeyID()
+    guard let event, let context,
+          GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                            nil, MemoryLayout<EventHotKeyID>.size, nil, &key) == noErr else { return OSStatus(eventNotHandledErr) }
+    let app = Unmanaged<App>.fromOpaque(context).takeUnretainedValue()
+    app.submit(key.id == 1 ? .on : .off)
+    return noErr
+}
+
+final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    let settings = UserDefaults.standard
+    let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    let overlay = Overlay()
+    let supervisor = Supervisor(Skydive())
+    let queue = DispatchQueue(label: "skyd.control")
+    lazy var wake = Wake { [weak self] in self?.submit($0) }
+    var report = Report(sample: Observation(phase: .unknown, note: "確認中"))
+    var startup = Startup()
+    var displayTimer: Timer?
+    var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+    var outstanding = 0
+    var tickPending = false
+    var issue: String?
+    var alertUntil = Date.distantPast
+    var alertText: String?
+    var keys = [EventHotKeyRef]()
+    var limit: Int { max(1, settings.integer(forKey: "seconds")) }
+    var phrase: String { settings.string(forKey: "phrase") ?? "hey sky" }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        settings.register(defaults: ["seconds": Countdown.defaultSeconds, "phrase": "hey sky", "edges": true, "showSeconds": true])
+        status.button?.image = NSImage(systemSymbolName: "mic.circle", accessibilityDescription: "Skyd")
+        let menu = NSMenu()
+        menu.delegate = self
+        status.menu = menu
+        if !Control().start(handler: { [weak self] cmd, reply in
+            DispatchQueue.main.async { self?.submit(cmd, reply: reply) }
+        }) { issue = "ローカル操作の受付に失敗しました" }
+        startup.observe(.unknown, at: now)
+        refresh()
+        registerKeys()
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(didWake),
+                                                          name: NSWorkspace.didWakeNotification, object: nil)
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        RunLoop.main.add(timer, forMode: .common)
+        tick()
+    }
+
+    @objc func didWake() {
+        wake.stop()
+        queue.async { self.supervisor.timer = Countdown() }
+        tick()
+    }
+
+    func registerKeys() {
+        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let target = GetApplicationEventTarget()
+        guard InstallEventHandler(target, handleKey, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil) == noErr
+        else { issue = "ショートカットを登録できません"; return }
+        for (id, code) in [(1, kVK_ANSI_S), (2, kVK_ANSI_D)] {
+            var ref: EventHotKeyRef?
+            let key = EventHotKeyID(signature: 0x534B5944, id: UInt32(id))
+            if RegisterEventHotKey(UInt32(code), UInt32(controlKey | optionKey), key, target, 0, &ref) == noErr,
+               let ref { keys.append(ref) }
+            else { issue = "ショートカットが競合しています" }
+        }
+    }
+
+    func tick() {
+        guard !tickPending, outstanding == 0 else { return }
+        tickPending = true
+        submit(nil)
+    }
+
+    func submit(_ cmd: Command?, reply: ((Report) -> Void)? = nil) {
+        if cmd != nil { outstanding += 1 }
+        if cmd == .on || cmd == .off { wake.stop() }
+        if cmd == .on && report.sample.phase.voice != true && AXIsProcessTrusted() {
+            alertText = nil
+            startup.begin(at: now)
+            refresh()
+        }
+        let seconds = limit
+        queue.async {
+            self.supervisor.limit = seconds
+            let result = self.supervisor.run(cmd)
+            reply?(result)
+            DispatchQueue.main.async {
+                if cmd == nil { self.tickPending = false } else { self.outstanding -= 1 }
+                self.report = result
+                self.startup.observe(result.sample.phase, at: self.now, requested: cmd == .on)
+                if let error = result.error {
+                    self.alertText = error
+                    self.alertUntil = Date().addingTimeInterval(5)
+                } else if cmd == .on || cmd == .off {
+                    self.alertText = nil
+                }
+                self.refresh()
+            }
+        }
+    }
+
+    func refresh() {
+        let authorized = AXIsProcessTrusted()
+        let listen = settings.bool(forKey: "wake") && authorized && outstanding == 0
+        wake.update(target: listen ? WakePhrase.target(report.sample.phase, start: phrase) : nil)
+        render()
+    }
+
+    // Schedule digits against the original deadline rather than AX polling completion.
+    func render() {
+        displayTimer?.invalidate()
+        let authorized = AXIsProcessTrusted()
+        var current = report
+        let time = now
+        current.remaining = current.seconds(at: time)
+        if let deadline = current.deadline, let left = current.remaining, left > 0 {
+            let delay = max(0.001, deadline - time - Double(left - 1))
+            let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in self?.render() }
+            RunLoop.main.add(timer, forMode: .common)
+            displayTimer = timer
+        }
+        if Date() < alertUntil { current.error = alertText }
+        let warning = authorized ? wake.issue : "メニューから操作権限を許可してください"
+        let visual = Display.make(current, wake: wake.listening, issue: warning, limit: limit,
+                                  starting: startup.visible(at: time) && authorized,
+                                  showSeconds: settings.bool(forKey: "showSeconds"))
+        overlay.draw(visual, deadline: visual.seconds == nil ? nil : current.deadline, limit: limit, large: settings.bool(forKey: "large"),
+                     bottom: settings.bool(forKey: "bottom"), edges: settings.bool(forKey: "edges"))
+        status.button?.image = NSImage(systemSymbolName: visual.symbol, accessibilityDescription: visual.title)
+        status.button?.toolTip = visual.title + "  " + visual.detail
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        func item(_ title: String, _ action: Selector? = nil, _ checked: Bool = false) {
+            let row = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            row.target = self
+            row.state = checked ? .on : .off
+        }
+        item("Skyd   ·   " + report.sample.phase.rawValue)
+        if let issue { item(issue) }
+        if let note = report.error ?? wake.issue { item(note) }
+        if !report.sample.note.isEmpty { item(report.sample.note) }
+        if !AXIsProcessTrusted() { item("アクセシビリティを許可…", #selector(permissions)) }
+        menu.addItem(.separator())
+        item("音声を開始　⌃⌥S", #selector(startVoice))
+        item("音声だけ停止　⌃⌥D", #selector(stopVoice))
+        item("受付時間　\(limit) 秒…", #selector(editLimit))
+        menu.addItem(.separator())
+        item("合言葉で起動・音声停止", #selector(toggleWake), settings.bool(forKey: "wake"))
+        item("起動「\(phrase)」を変更…", #selector(editPhrase))
+        item("音声停止「goodbye sky」")
+        menu.addItem(.separator())
+        item("受付中の残り秒数を表示", #selector(toggleSeconds), settings.bool(forKey: "showSeconds"))
+        item("外枠で残り時間を表示", #selector(toggleEdges), settings.bool(forKey: "edges"))
+        item("大きく表示", #selector(toggleSize), settings.bool(forKey: "large"))
+        item("右下に表示", #selector(toggleCorner), settings.bool(forKey: "bottom"))
+        menu.addItem(.separator())
+        item("ログイン時に起動", #selector(toggleLogin), SMAppService.mainApp.status == .enabled)
+        item("Skyd を終了", #selector(quit))
+    }
+
+    @objc func permissions() {
+        let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(options)
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    @objc func startVoice() { submit(.on) }
+    @objc func stopVoice() { submit(.off) }
+    @objc func quit() { NSApp.terminate(nil) }
+    func toggle(_ key: String) { settings.set(!settings.bool(forKey: key), forKey: key); refresh() }
+    @objc func toggleSeconds() { toggle("showSeconds") }
+    @objc func toggleEdges() { toggle("edges") }
+    @objc func toggleSize() { toggle("large") }
+    @objc func toggleCorner() { toggle("bottom") }
+    @objc func toggleWake() {
+        if !settings.bool(forKey: "wake") { wake.requestPermissions() }
+        toggle("wake")
+    }
+    @objc func toggleLogin() {
+        do {
+            let service = SMAppService.mainApp
+            switch service.status {
+            case .enabled: try service.unregister()
+            case .requiresApproval: SMAppService.openSystemSettingsLoginItems()
+            default: try service.register()
+            }
+        } catch { NSAlert(error: error).runModal() }
+    }
+
+    func edit(_ title: String, hint: String, value: String, validate: (String) -> Bool) -> String? {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = hint
+        let input = NSTextField(string: value)
+        input.frame.size = NSSize(width: 280, height: 26)
+        alert.accessoryView = input
+        alert.addButton(withTitle: "保存")
+        alert.addButton(withTitle: "キャンセル")
+        alert.window.initialFirstResponder = input
+        NSApp.activate(ignoringOtherApps: true)
+        while alert.runModal() == .alertFirstButtonReturn {
+            let text = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if validate(text) { return text }
+            alert.informativeText = "入力を確認してください。\n" + hint
+        }
+        return nil
+    }
+    @objc func editLimit() {
+        if let value = edit("受付時間（秒）", hint: "受付がこの時間続くとタスクを終了します。1〜3600 の整数を入力してください。", value: String(limit),
+                            validate: { (1...3600).contains(Int($0) ?? 0) }) {
+            settings.set(Int(value), forKey: "seconds")
+            tick()
+        }
+    }
+    @objc func editPhrase() {
+        if let value = edit("起動の合言葉", hint: "英語または日本語で50文字以内。端末内で認識します。", value: phrase,
+                            validate: { !$0.isEmpty && $0.count <= 50 && !WakePhrase.normalize($0).isEmpty }) {
+            settings.set(value, forKey: "phrase")
+            refresh()
+        }
+    }
+}
+
+signal(SIGPIPE, SIG_IGN)
+if let argument = CommandLine.arguments.dropFirst().first, !argument.hasPrefix("-psn_") {
+    guard let cmd = Command(rawValue: argument), CommandLine.arguments.count == 2 else {
+        print("Usage: Skyd on | off | status")
+        exit(64)
+    }
+    let (ok, message) = Control().request(cmd)
+    print(message)
+    exit(ok ? 0 : 1)
+}
+guard !NSScreen.screens.isEmpty else {
+    fputs("Skyd の起動にはディスプレイのあるログインセッションが必要です。\n", stderr)
+    exit(1)
+}
+let application = NSApplication.shared
+let delegate = App()
+application.setActivationPolicy(.accessory)
+application.delegate = delegate
+application.run()

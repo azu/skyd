@@ -1,0 +1,69 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export CLANG_MODULE_CACHE_PATH="$PWD/.build/clang" SWIFTPM_MODULECACHE_OVERRIDE="$PWD/.build/clang"
+mode=${1:-build}
+case "$mode" in
+    build)   dest="$PWD/dist/Skyd.app" ;;
+    install) dest="$HOME/Applications/Skyd.app" ;;
+    ci)      dest="$PWD/dist/ci/Skyd.app" ;;
+    preview) dest="$PWD/dist/SkydPreview.app" ;;
+    *) echo "Usage: bin/build [install|preview|ci]" >&2; exit 64 ;;
+esac
+
+fail() { echo "$1" >&2; exit 1; }
+requirement() { codesign -d -r- "$1" 2>&1 | sed -n 's/^designated => //p'; }
+
+if [[ "$mode" == preview || "$mode" == ci ]]; then
+    identity=-
+    echo "確認専用の一時署名です。アプリの権限は更新時に失われる場合があります。" >&2
+else
+    identity=${SKYD_SIGN_IDENTITY:-}
+    if [[ -z "$identity" ]]; then
+        identity=$(security find-identity -v -p codesigning | awk '/"Apple Development:|"Developer ID Application:|"Skyd Local"/ {print $2; exit}')
+    fi
+    if [[ -z "$identity" || "$identity" == - ]]; then
+        fail "固定の署名 ID が必要です。既存の Skyd は変更していません。README.md の「署名と更新」を参照してください。"
+    fi
+fi
+
+swift build -c release -debug-info-format none --disable-sandbox
+binary="$(swift build -c release -debug-info-format none --disable-sandbox --show-bin-path)/Skyd"
+mkdir -p "$(dirname "$dest")"
+stage=$(mktemp -d "$(dirname "$dest")/.skyd.XXXXXX")
+# Keep the original available if a rename or rollback is interrupted.
+trap 'if [[ ! -e "$stage/old.app" ]]; then rm -rf "$stage"; fi' EXIT
+app="$stage/$(basename "$dest")"
+mkdir -p "$app/Contents/MacOS"
+plist="$app/Contents/Info.plist"
+cp Resources/Info.plist "$plist"
+if [[ "$mode" == preview ]]; then
+    plutil -replace CFBundleIdentifier -string com.github.azu.skyd.preview "$plist"
+    plutil -replace CFBundleName -string SkydPreview "$plist"
+    plutil -replace CFBundleDisplayName -string SkydPreview "$plist"
+fi
+install -m 755 "$binary" "$app/Contents/MacOS/Skyd"
+codesign --force --timestamp=none --sign "$identity" "$app"
+codesign --verify --strict "$app"
+
+if [[ "$mode" == build || "$mode" == install ]]; then
+    new=$(requirement "$app")
+    [[ -n "$new" && "$new" != *cdhash* ]] || fail "固定の署名要件が得られないため中止しました。"
+    if [[ -e "$dest" ]]; then
+        old=$(requirement "$dest")
+        if [[ -z "$old" || "$old" != "$new" ]] || ! codesign --verify -R="$old" "$app"; then
+            fail "既存の Skyd と署名要件が異なるため更新を中止しました。README.md の移行手順を参照してください。"
+        fi
+        if pgrep -x Skyd >/dev/null; then
+            fail "メニューから Skyd を終了して再実行してください。"
+        fi
+    fi
+fi
+if [[ -e "$dest" ]]; then mv "$dest" "$stage/old.app"; fi
+if ! mv "$app" "$dest"; then
+    if [[ -e "$stage/old.app" ]]; then mv "$stage/old.app" "$dest"; fi
+    exit 1
+fi
+rm -rf "$stage/old.app"
+echo "$dest"
+if [[ "$mode" == install ]]; then open "$dest"; fi

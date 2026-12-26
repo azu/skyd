@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+./bin/build ci
+cd dist/ci
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+ditto -c -k --keepParent Skyd.app "$tmp/Skyd.zip"
+ditto -x -k "$tmp/Skyd.zip" "$tmp/check"
+app="$tmp/check/Skyd.app"
+plist="$app/Contents/Info.plist"
+test "$(plutil -extract CFBundleIdentifier raw "$plist")" = com.github.azu.skyd
+test "$(plutil -extract CFBundleName raw "$plist")" = Skyd
+test -x "$app/Contents/MacOS/Skyd"
+lipo -verify_arch arm64 "$app/Contents/MacOS/Skyd"
+codesign --verify --strict --verbose=2 "$app"
+codesign -dv "$app" 2>&1 | grep -Fx 'Signature=adhoc'
+mv "$tmp/Skyd.zip" Skyd.zip
+shasum -a 256 Skyd.zip > Skyd.zip.sha256
+shasum -a 256 -c Skyd.zip.sha256

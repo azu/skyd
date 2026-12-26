@@ -1,0 +1,105 @@
+name: Skyd CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'main only: draft saves a preview, publish releases Skyd publicly'
+        type: choice
+        required: true
+        default: draft
+        options:
+          - draft
+          - publish
+
+concurrency:
+  group: skyd-${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && 'release' || github.run_id }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check specifications and tests
+        shell: bash
+        run: |
+          ./bin/sdev lint
+          swift test
+          bash Tests/signing.sh
+          bash Tests/remote.sh
+      - name: Build and verify Skyd.app
+        run: ./bin/package-ci
+      - name: Read the packaged app version
+        id: version
+        shell: bash
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw dist/ci/Skyd.app/Contents/Info.plist)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid app version" >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Store verified ZIP and checksum
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: Skyd-macOS-arm64-${{ github.run_attempt }}
+          path: |
+            dist/ci/Skyd.zip
+            dist/ci/Skyd.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch this build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: artifacts
+      - name: Check ZIP integrity
+        working-directory: artifacts
+        shell: bash
+        run: |
+          sha256sum Skyd.zip | cmp - Skyd.zip.sha256
+      - name: Create release in the selected mode
+        working-directory: artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid app version" >&2; exit 1; }
+          case "$MODE" in
+            draft) tag="v$VERSION-preview.$GITHUB_RUN_NUMBER"; flags=(--draft --prerelease) ;;
+            publish) tag="v$VERSION"; flags=(--latest) ;;
+            *) echo "Invalid release mode" >&2; exit 1 ;;
+          esac
+          refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "refs/tags/$tag" <<< "$refs" || grep -Fxq "$tag" <<< "$releases"; then
+            echo "Existing tag or release: $tag" >&2
+            exit 1
+          fi
+          gh release create "$tag" Skyd.zip Skyd.zip.sha256 \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            "${flags[@]}" --title "Skyd $tag" \
+            --notes "Skydive の音声操作と待機時間を管理する macOS 26 以降の Apple Silicon 向けアプリです。Skyd.zip に Skyd.app を収録しています。一時署名・未公証のため、初回起動が制限されたり、更新後に権限の再許可が必要になったりする場合があります。対象コミット $GITHUB_SHA"

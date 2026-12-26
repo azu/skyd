@@ -1,0 +1,31 @@
+#!/bin/bash
+set -euo pipefail
+# Run from macOS Shortcuts on the MacBook. Use an existing SSH configuration.
+usage() { echo 'Usage: skyd-remote SSH_HOST on|off|status [ETHERNET_MAC]' >&2; exit 64; }
+[[ $# -ge 2 && $# -le 3 && "$1" != -* && -n "$1" ]] || usage
+host=$1
+case "$2" in
+    on) remote='/usr/bin/caffeinate -u -t 10 </dev/null >/dev/null 2>&1 & "$HOME/Applications/Skyd.app/Contents/MacOS/Skyd" on' ;;
+    off|status) remote='"$HOME/Applications/Skyd.app/Contents/MacOS/Skyd" '"$2" ;;
+    *) usage ;;
+esac
+if [[ -n "${3:-}" && "$2" == on ]]; then
+    [[ "$3" =~ ^([a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}$ ]] || usage
+    /usr/bin/perl -MIO::Socket::INET -e '
+        my $mac = shift;
+        $mac =~ s/://g;
+        my $socket = IO::Socket::INET->new(Proto=>"udp", Broadcast=>1, PeerAddr=>"255.255.255.255", PeerPort=>9) or die $!;
+        $socket->send(pack("H*", ("ff" x 6) . ($mac x 16))) or die $!;
+    ' "$3"
+fi
+for attempt in 1 2 3 4 5; do
+    if ssh -n -o BatchMode=yes -o ConnectTimeout=4 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 "$host" "$remote"; then
+        exit 0
+    else
+        code=$?
+    fi
+    if [[ "$code" != 255 || "$2" != on ]]; then exit "$code"; fi
+    if [[ "$attempt" -lt 5 ]]; then sleep 2; fi
+done
+echo "Mac mini に接続できません。復帰設定、接続先と SSH 認証を確認してください。" >&2
+exit 255
