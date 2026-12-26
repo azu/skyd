@@ -2,7 +2,7 @@
 
 [日本語](README.md) · English
 
-Ask Skydive to look something up on your Mac mini, then walk away. After **120 seconds** of waiting for your next instruction, Skyd turns off voice input. Your task keeps running.
+Ask Skydive to look something up on your Mac, then walk away. After **120 seconds** of waiting for your next instruction, Skyd turns off voice input. Your task keeps running.
 
 Skyd is an unofficial Mac menu bar app for ChatGPT’s Skydive. Start voice input with a keyboard shortcut or a wake phrase. A color indicator shows you when to speak, even from across the room.
 
@@ -20,7 +20,7 @@ Skyd follows the language you choose in macOS. The interface supports English an
 2. Unzip **Skyd.zip** from the [latest release](https://github.com/azu/skyd/releases/latest). Move `Skyd.app` to the Applications folder in your home directory (`~/Applications`) and open it. If you’re updating, quit Skyd and move the old copy aside first.
 3. Open **Skyd → Allow Accessibility…** in the menu bar. Grant Skyd permission to control Skydive. To start Skyd automatically, turn on Launch at Login.
 
-**To upgrade from v0.2.0 or earlier**, quit Skyd and install the new app at the same path. Starting with v0.2.0, releases use a fixed self-signed certificate. You do not need to import a certificate or sign the app on your Mac mini. When switching from v0.1.2 or earlier or from a local build, check Accessibility, Microphone, and Speech Recognition permissions. macOS decides whether permissions carry over.
+**To upgrade from v0.2.0 or earlier**, quit Skyd and install the new app at the same path. Starting with v0.2.0, releases use a fixed self-signed certificate. You do not need to import a certificate or sign the app on your Mac. When switching from v0.1.2 or earlier or from a local build, check Accessibility, Microphone, and Speech Recognition permissions. macOS decides whether permissions carry over.
 
 The app is not notarized. If macOS blocks it, see [Apple’s guide to opening apps safely](https://support.apple.com/en-us/102445).
 
@@ -138,23 +138,24 @@ If this persists or you see Retrying wake phrase recognition, check the last 10 
 
 ## Use two Macs by voice
 
-Say **hey sky** to use the MacBook or **hey mini** to start voice on the Mac mini. Keep Skyd running in a logged-in session on both Macs. This setup works without SSH or Shortcuts.
+Say **hey sky** on the sending Mac to start voice there, or **hey mini** to start voice on the receiving Mac. For example, you can control a Mac mini from a MacBook. Keep Skyd v0.3.2 or later running in a logged-in session on both Macs. SSH is optional.
 
-1. **Mac mini** — In Settings… → Remote Control, select Receive and click Save Remote Settings. Once you see Ready for connections, click Copy Connection Key. Leave wake phrases off here to avoid double triggers.
-2. **MacBook** — Select Send, enter the Mac mini’s hostname or IP and paste the key. Save and click Check Connection to read the remote state without starting voice. Allow local network access and incoming connections if macOS prompts you.
-3. Enable wake phrases on the MacBook. Say **hey mini**, wait for the green listening indicator on the Mac mini, then speak into **the Mac mini’s microphone**. Skyd does not forward audio. **Goodbye mini** mutes the remote Mac and **goodbye sky** mutes the local Mac. Tasks continue on each Mac.
+1. **Receiver** — In Settings… → Remote Control, choose Receive and click Save Remote Settings. When you see Ready for connections, click Copy Connection Info. Leave wake phrases off here to avoid double triggers.
+2. **Sender** — Choose Send. Click Paste Connection Info or press ⌘V in Connection Key. This fills in the hostname, port, key and Ethernet MAC address if available. The copied text contains a secret key. If the Macs don’t share a clipboard, transfer it privately.
+3. **Sender** — Review the fields, click Save Remote Settings, then Check Connection. The saved key appears as `••••••••`. Leave the field untouched to reuse it. Checking the connection won’t start voice. Allow local network access and incoming connections if macOS prompts you.
+4. **Sender** — Enable Use Wake Phrases. Say **hey mini**, wait for the green listening indicator on the receiver, then speak into **the receiver’s microphone**. Skyd does not forward audio. **Goodbye mini** mutes the receiving Mac and **goodbye sky** mutes the sending Mac. Tasks continue on each Mac.
 
 The menu also lets you start, mute and check the remote Mac. It shows the last result. If connection fails, check the port and key. Remote phrases use the local recognizer’s language, so try the English defaults first.
 
-**To wake a sleeping Mac**, enable Wake for network access on the Mac mini and enter its Ethernet MAC address on the MacBook. Wake requires a supported setup on the same LAN. The screen stays locked. You can use a [Tailscale](https://tailscale.com/blog/wake-on-lan-tailscale-upsnap) IP or MagicDNS name to reach an awake Mac. Leave the wake address empty when connecting from another network.
+**To wake a sleeping Mac**, enable Wake for network access on the receiver. If Skyd cannot identify a single active Ethernet adapter, the wake address stays empty. Find it on the receiver in System Settings → Network → Ethernet → Details → Hardware and enter it on the sender. An awake Mac does not need a wake address. Wake requires a supported setup on the same LAN. The screen stays locked. You can use a [Tailscale](https://tailscale.com/blog/wake-on-lan-tailscale-upsnap) IP or MagicDNS name to reach an awake Mac. Leave the wake address empty when connecting from another network.
 
 The receiver listens on the selected port across network interfaces, including interfaces outside Tailscale. Anyone with the key and network access can control voice. Transfer the key privately. Use Regenerate Key… to revoke the old key, or save Off to stop listening for connections.
 
-## Control your Mac mini from Shortcuts on a MacBook
+## Control another Mac from Shortcuts over SSH
 
-On the Mac mini, enable [Wake for network access](https://support.apple.com/en-us/guide/mac-help/mh27905/mac) in System Settings → Energy. Under General → Sharing, allow Remote Login only for the users who need it. Stay logged in and keep Skyd running.
+On the receiver, optionally enable [Wake for network access](https://support.apple.com/en-us/guide/mac-help/mh27905/mac) in System Settings. Under General → Sharing, allow Remote Login only for the users who need it. Stay logged in and keep Skyd running.
 
-Make sure you can connect from the MacBook to the same account with an SSH key. These examples use `mini` as the SSH host alias. You only need to copy [bin/skyd-remote](bin/skyd-remote) to the MacBook. In Shortcuts, use the script’s absolute path in the Run Shell Script action.
+Make sure you can connect from the sending Mac to the same account with an SSH key. These examples use `mini` as the SSH host alias. You only need to copy [bin/skyd-remote](bin/skyd-remote) to the sending Mac. In Shortcuts, use the script’s absolute path in the Run Shell Script action.
 
 ```sh
 ./bin/skyd-remote mini on
@@ -162,7 +163,7 @@ Make sure you can connect from the MacBook to the same account with an SSH key. 
 ./bin/skyd-remote mini off
 ```
 
-If your wired network supports Wake-on-LAN, append the Mac mini’s Ethernet MAC address (for example, `aa:bb:cc:dd:ee:ff`) to the `on` command. The script sends a wake packet over the local network before connecting. Only `on` retries SSH connection failures, with up to five attempts. After connecting, `caffeinate -u -t 10` wakes the display. The screen stays locked if it was locked.
+If your wired network supports Wake-on-LAN, append the receiver’s Ethernet MAC address (for example, `aa:bb:cc:dd:ee:ff`) to the `on` command. The script sends a wake packet over the local network before connecting. Only `on` retries SSH connection failures, with up to five attempts. After connecting, `caffeinate -u -t 10` wakes the display. The screen stays locked if it was locked.
 
 You can also run the following command from an existing SSH shortcut. Success returns exit code 0. Connection or control failures return a nonzero code. A sample status response is `ok state=listening voice=on task=active remaining=24`.
 

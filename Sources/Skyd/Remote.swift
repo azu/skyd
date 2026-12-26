@@ -16,7 +16,7 @@ struct RemoteConfig: Codable, Equatable {
         return NWEndpoint.Port(rawValue: n)
     }
 
-    func problem(local: String, localStop: String = WakePhrase.defaultStop) -> String? {
+    var endpointProblem: String? {
         guard mode != .disabled else { return nil }
         guard endpointPort != nil else { return localized("ポートは 1〜65535 で指定してください") }
         guard mode == .send else { return nil }
@@ -25,6 +25,12 @@ struct RemoteConfig: Codable, Equatable {
             return localized("ホスト名または IP アドレスを入力してください")
         }
         guard mac.isEmpty || WakePacket.make(mac) != nil else { return localized("Ethernet MAC アドレスは xx:xx:xx:xx:xx:xx 形式です") }
+        return nil
+    }
+
+    func problem(local: String, localStop: String = WakePhrase.defaultStop) -> String? {
+        if let endpointProblem { return endpointProblem }
+        guard mode == .send else { return nil }
         let phrases = [start, stop, local, localStop]
         for (index, phrase) in phrases.prefix(2).enumerated() {
             let key = WakePhrase.normalize(phrase)
@@ -122,16 +128,22 @@ final class Remote: ObservableObject {
         return nil
     }
 
-    func copyKey() {
+    func copyConnectionInfo() {
         guard config.mode == .receive, let key else { return }
+        let info = ConnectionInfo(host: ConnectionInfo.hostName, port: config.port,
+                                  mac: ConnectionInfo.ethernetAddress(), key: key)
+        guard let text = try? info.clipboardText() else { message = localized("接続情報をコピーできません"); return }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        pasteboard.setString(key.base64EncodedString(), forType: .string)
+        guard pasteboard.setString(text, forType: .string) else {
+            message = localized("接続情報をコピーできません")
+            return
+        }
         let change = pasteboard.changeCount
         DispatchQueue.main.asyncAfter(deadline: .now() + 60) {
             if pasteboard.changeCount == change { pasteboard.clearContents() }
         }
-        message = localized("接続キーをコピーしました（60秒後に消去）")
+        message = localized("接続情報をコピーしました（60秒後に消去）")
     }
 
     private func apply(_ value: RemoteConfig, _ secret: Data?) {

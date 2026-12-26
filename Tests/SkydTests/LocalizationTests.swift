@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import Skyd
@@ -31,4 +32,12 @@ private let resources = URL(fileURLWithPath: #filePath)
             #expect(value.contains("%@") == ja[key]?.contains("%@"))
         }
     }
+}
+
+@MainActor @Test func pasteUsesFocusedField() throws {
+    let menu = editingMenu()
+    let item = try #require(menu.items.compactMap(\.submenu).flatMap(\.items).first { $0.keyEquivalent == "v" })
+    #expect(item.keyEquivalentModifierMask == .command)
+    #expect(item.action == #selector(NSText.paste(_:)))
+    #expect(item.target == nil)
 }

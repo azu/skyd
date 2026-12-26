@@ -100,3 +100,33 @@ import Synchronization
     let settings = try JSONEncoder().encode(config)
     #expect(try JSONDecoder().decode(RemoteConfig.self, from: settings) == config)
 }
+
+@Test func pasteConnectionInfo() throws {
+    let key = RemoteKey.generate()
+    for mac in ["", "02:11:22:33:44:55"] {
+        let info = ConnectionInfo(host: "studio.local", port: "52525", mac: mac, key: key)
+        let pasted = try #require(ConnectionInfo.parse(try info.clipboardText()))
+        var draft = RemoteConfig(mode: .send, mac: "02:99:88:77:66:55", start: "hey studio", stop: "mute studio")
+        pasted.apply(to: &draft)
+        #expect(draft.host == "studio.local" && draft.port == "52525" && draft.mac == mac)
+        #expect(draft.start == "hey studio" && draft.stop == "mute studio" && draft.mode == .send)
+        #expect(pasted.key == key)
+        let saved = try JSONEncoder().encode(draft)
+        #expect(!String(decoding: saved, as: UTF8.self).contains(key.base64EncodedString()))
+    }
+}
+
+@Test func rejectInvalidConnectionInfo() throws {
+    let key = RemoteKey.generate()
+    let invalid = [
+        ConnectionInfo(host: "bad host", port: "1234", mac: "", key: key),
+        ConnectionInfo(host: "studio.local", port: "0", mac: "", key: key),
+        ConnectionInfo(host: "studio.local", port: "1234", mac: "bad", key: key),
+        ConnectionInfo(host: "studio.local", port: "1234", mac: "", key: Data())
+    ]
+    for info in invalid {
+        let text = try info.clipboardText()
+        #expect(ConnectionInfo.parse(text) == nil)
+    }
+    #expect(ConnectionInfo.parse("skyd-v1:invalid") == nil)
+}

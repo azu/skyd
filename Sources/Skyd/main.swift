@@ -48,6 +48,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let menu = NSMenu()
         menu.delegate = self
         status.menu = menu
+        NSApp.mainMenu = editingMenu()
         updater.start()
         if !Control().start(handler: { [weak self] cmd, reply in
             DispatchQueue.main.async { self?.submit(cmd, reply: reply) }

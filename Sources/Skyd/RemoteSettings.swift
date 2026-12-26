@@ -5,6 +5,7 @@ struct RemoteSettings: View {
     @ObservedObject var remote: Remote
     @State private var draft: RemoteConfig
     @State private var input = ""
+    @State private var savedSenderKey = false
     @State private var error = ""
     @State private var rotate = false
 
@@ -16,6 +17,20 @@ struct RemoteSettings: View {
 
     private var modified: Bool { draft != remote.config || !input.isEmpty }
 
+    private func paste(_ text: String) {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let info = ConnectionInfo.parse(value) {
+            info.apply(to: &draft)
+            input = info.key.base64EncodedString()
+        } else if RemoteKey.decode(value) != nil {
+            input = value
+        } else {
+            error = localized("受信側で接続情報をコピーしてください")
+            return
+        }
+        error = ""
+    }
+
     private func save() {
         draft.host = draft.host.trimmingCharacters(in: .whitespacesAndNewlines)
         draft.mac = draft.mac.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -25,6 +40,7 @@ struct RemoteSettings: View {
             error = problem
             return
         }
+        savedSenderKey = remote.canSend
         input = ""
         error = ""
         app.refresh()
@@ -38,21 +54,30 @@ struct RemoteSettings: View {
                 Text(localized("受信")).tag(RemoteConfig.Mode.receive)
             }.pickerStyle(.segmented).onChange(of: draft.mode) { input = ""; error = "" }
             if draft.mode == .send {
+                Button(localized("接続情報をペースト")) {
+                    paste(NSPasteboard.general.string(forType: .string) ?? "")
+                }
                 TextField(localized("接続先"), text: $draft.host, prompt: Text(localized("ホスト名または IP")))
                 TextField(localized("復帰用 MAC アドレス"), text: $draft.mac, prompt: Text(localized("任意・同じ LAN 内")))
-                SecureField(localized("接続キー"), text: $input, prompt: Text(localized("空欄で保存済みのキーを使用")))
+                SecureField(localized("接続キー"), text: $input,
+                            prompt: Text(savedSenderKey ? "••••••••" : localized("接続キーを貼り付け")))
+                    .accessibilityHint(savedSenderKey ? localized("接続キーは保存済みです") : localized("接続キーを貼り付け"))
+                    .onChange(of: input) {
+                        if input.hasPrefix(ConnectionInfo.prefix) { paste(input) }
+                    }
+                    .onAppear { savedSenderKey = remote.canSend || RemoteKey.load(.send) != nil }
                 TextField(localized("送信先の起動語"), text: $draft.start)
                 TextField(localized("送信先の停止語"), text: $draft.stop)
                 Text(localized("声で操作するには上の「合言葉で起動・音声停止」をオンにします。手元の合言葉と同じ認識言語を使います。"))
                     .foregroundStyle(.secondary)
             }
             if draft.mode == .receive {
-                LabeledContent(localized("この Mac のホスト名"), value: ProcessInfo.processInfo.hostName)
+                LabeledContent(localized("この Mac のホスト名"), value: ConnectionInfo.hostName)
                     .textSelection(.enabled)
-                Text(localized("保存後、接続キーをコピーして送信側に貼り付けます。キーを知っている人はこの Mac の音声を操作できます。"))
+                Text(localized("ホスト名、ポート、接続キーと、取得できた有線 LAN の MAC アドレスをコピーします。接続情報は他の人に共有しないでください。"))
                     .foregroundStyle(.secondary)
                 HStack {
-                    Button(localized("接続キーをコピー")) { remote.copyKey() }
+                    Button(localized("接続情報をコピー")) { remote.copyConnectionInfo() }
                     Button(localized("キーを再生成…")) { rotate = true }
                         .confirmationDialog(localized("以前のキーは使えなくなります。送信側にも新しいキーを設定してください。"), isPresented: $rotate) {
                             Button(localized("再生成"), role: .destructive) {
