@@ -85,6 +85,7 @@ Open **Skyd → Settings…** from the menu bar. Changes made directly in the me
 | Start Voice | ⌃⌥S | Change the shortcut for starting voice input. |
 | Mute Voice | ⌃⌥D | Change the shortcut for stopping voice input while a task continues. |
 | Listening Time | 120 seconds | Sets the idle interval before voice input stops, from 1 to 3,600 seconds. |
+| Reset Listening Time on Activity | All on | Choose Commands, Command Results, User Input, and Reasoning independently. Each new entry of a selected type restarts the countdown. |
 | Use Wake Phrases | Off | Listens for the start phrase even when voice input is off. |
 | Start Phrase | hey sky | Accepts up to 50 characters in English or Japanese. |
 | Stop Phrase | goodbye sky | Up to 50 characters in English or Japanese. Mutes voice while tasks continue. |
@@ -95,6 +96,8 @@ Open **Skyd → Settings…** from the menu bar. Changes made directly in the me
 | Remote Start Phrase / Remote Stop Phrase | hey mini / goodbye mini | Choose phrases distinct from the local ones. |
 | Port | 49573 | Use the same TCP port on both Macs. |
 | Launch at Login | Off | Starts Skyd when you log in. |
+
+For remote control, open Settings → Reset Listening Time on Activity on the Mac receiving voice commands. If the timer keeps restarting while idle, try turning off Reasoning first. With all four switches off, the timer still restarts when Skyd detects a change from Working to Listening.
 
 ### Change a shortcut
 
@@ -146,6 +149,8 @@ Say **hey sky** on the sending Mac to start voice there, or **hey mini** to star
 4. **Sender** — Enable Use Wake Phrases. Say **hey mini**, wait for the green listening indicator on the receiver, then speak into **the receiver’s microphone**. Skyd does not forward audio. **Goodbye mini** mutes the receiving Mac and **goodbye sky** mutes the sending Mac. Tasks continue on each Mac.
 
 The menu also lets you start, mute and check the remote Mac. It shows the last result. If connection fails, check the port and key. Remote phrases use the local recognizer’s language, so try the English defaults first.
+
+**When you start voice remotely**, Skyd asks the receiving Mac to wake its display and prevents idle display sleep while voice is on. This includes periods when Skyd cannot tell whether Skydive is listening. Normal sleep settings resume when voice stops manually or automatically, or when Skyd can no longer verify that voice is on. The screen stays locked if it was locked. If the display stays dark, filter Skyd logs by `RemoteDisplay` in Console on the receiving Mac.
 
 **To wake a sleeping Mac**, enable Wake for network access on the receiver. If Skyd cannot identify a single active Ethernet adapter, the wake address stays empty. Find it on the receiver in System Settings → Network → Ethernet → Details → Hardware and enter it on the sender. An awake Mac does not need a wake address. Wake requires a supported setup on the same LAN. The screen stays locked. You can use a [Tailscale](https://tailscale.com/blog/wake-on-lan-tailscale-upsnap) IP or MagicDNS name to reach an awake Mac. Leave the wake address empty when connecting from another network.
 

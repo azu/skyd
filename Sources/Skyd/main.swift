@@ -22,6 +22,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @MainActor lazy var updater = AppUpdater()
     let wakePermissions = WakePermissions()
     let remote = Remote()
+    let remoteDisplay = RemoteDisplay()
     lazy var wake = Wake { [weak self] target in
         if target.remote { self?.remote.send(target.command) }
         else { self?.submit(target.command) }
@@ -53,7 +54,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !Control().start(handler: { [weak self] cmd, reply in
             DispatchQueue.main.async { self?.submit(cmd, reply: reply) }
         }) { issue = localized("ローカル操作の受付に失敗しました") }
-        remote.handle = { [weak self] command, reply in self?.submit(command, reply: reply) }
+        remote.handle = { [weak self] command, reply in self?.submit(command, remote: true, reply: reply) }
         remote.restore(local: phrase, localStop: stopPhrase)
         startup.observe(.unknown, at: now)
         refresh()
@@ -85,7 +86,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         submit(nil)
     }
 
-    func submit(_ cmd: Command?, reply: ((Report) -> Void)? = nil) {
+    func submit(_ cmd: Command?, remote: Bool = false, reply: ((Report) -> Void)? = nil) {
         if cmd != nil { outstanding += 1 }
         if cmd == .on || cmd == .off { wake.stop() }
         if cmd == .on && report.sample.phase.voice != true && AXIsProcessTrusted() {
@@ -96,7 +97,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let seconds = limit
         queue.async {
             self.supervisor.limit = seconds
-            let result = self.supervisor.run(cmd)
+            let result = self.remoteDisplay.run(cmd, remote: remote) {
+                self.supervisor.run(cmd)
+            }
             reply?(result)
             DispatchQueue.main.async {
                 if cmd == nil { self.tickPending = false } else { self.outstanding -= 1 }

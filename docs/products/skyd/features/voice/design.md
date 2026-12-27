@@ -24,7 +24,7 @@ Swift と AppKit で単体の Skyd.app を作る。同じ実行ファイルを�
 
 [DiveKey の音声制御](https://github.com/shiweis/divekey/blob/main/docs/GUIDE.md) と [SkydiveWake の終了判定](https://github.com/jnsahaj/skydive-wake)を組み合わせる。対象は com.openai.sky.dive に限定する。Session メニューの Start Voice と Stop Voice の入れ替わりから音声を、Stop Skydive の有効状態からタスクを判定する。項目の欠落・矛盾は確認不能とする。
 
-[Skydive Mods](https://github.com/gunhudson/skydive-mods) を参考にランチャーの Listening 等の待機表示を検出する。操作中と待機の区別がつかない場合は保留を表示する。短い操作の見逃しを減らすため、[Ripcord](https://github.com/falling-duke/ripcord) が参照するローカル履歴からも操作と結果の更新を読み取る。履歴は待機を証明する根拠には使わない。
+[Skydive Mods](https://github.com/gunhudson/skydive-mods) を参考にランチャーの Listening 等の待機表示を検出する。操作中と待機の区別がつかない場合は保留を表示する。短い操作の見逃しを減らすため、[Ripcord](https://github.com/falling-duke/ripcord) が参照するローカル履歴からも更新を読み取る。受信側の設定で操作（command）、操作結果（command_result）、ユーザー入力（user_text）、思考中の記録（reasoning）を個別に保存し、未設定なら各項目を有効にする。選択した種類の最新行の行番号と作成時刻を比較し、本文は取得しない。全項目が無効なら履歴を読まない。履歴は待機を証明する根拠には使わない。
 
 ### 計時と操作
 
@@ -97,7 +97,7 @@ sequenceDiagram
 
 標準の編集メニューを NSApp.mainMenu に登録し、貼り付けなどの操作を編集中の入力欄へ送る。送信側の接続キー欄は保存済みかどうかで SecureField のプレースホルダーを切り替える。保存したキーや伏せ字は入力値に入れない。
 
-受信側は Network.framework で接続キーを使う TLS 接続を受け付ける。キーはランダムに生成してキーチェーンに保存する。認証後に1接続につき1操作だけを既存の常駐部に渡す。on では caffeinate で画面の復帰を促す。結果は音声状態と成否のみを返し、リモート側の表示とタイマーは独立させる。
+受信側は Network.framework で接続キーを使う TLS 接続を受け付ける。キーはランダムに生成してキーチェーンに保存する。認証後に1接続につき1操作だけを既存の常駐部に渡す。直接接続の on を直列処理で実行する直前に IOPMAssertionDeclareUserActivity で点灯を要求する。開始に成功して音声 ON を確認したら PreventUserIdleDisplaySleep を一つだけ保持する。待機を判定できない unverified も音声 ON として扱う。定期監視と操作結果の両方で音声 OFF または確認不能を検出したとき、開始失敗時、終了時に抑止を解除する。画面制御の失敗は RemoteDisplay カテゴリにエラーコードを記録し、音声操作の成否と分ける。結果は音声状態と成否のみを返し、リモート側の表示とタイマーは独立させる。
 
 従来の MacBook の補助スクリプトは任意で Ethernet の復帰パケットを送信し、[リモートログイン](https://support.apple.com/ja-jp/guide/mac-help/mchlp1066/mac)でコマンドを呼び出す。[ネットワークからの復帰](https://support.apple.com/ja-jp/guide/mac-help/mh27905/mac)は環境依存なので、接続の再試行に上限を設ける。復帰後の表示には caffeinate を使う。
 

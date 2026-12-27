@@ -159,12 +159,6 @@ final class Remote: ObservableObject {
         guard value.mode == .receive, let secret, let port = value.endpointPort else { return }
         do {
             let receiver = try RemoteServer(key: secret, port: port) { [weak self] command, reply in
-                if command == .on {
-                    let wake = Process()
-                    wake.executableURL = URL(fileURLWithPath: "/usr/bin/caffeinate")
-                    wake.arguments = ["-u", "-t", "10"]
-                    try? wake.run()
-                }
                 self?.handle?(command, reply)
             }
             server = receiver

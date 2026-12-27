@@ -54,6 +54,27 @@ private struct DisplayToggle: View {
     }
 }
 
+private struct HistoryToggle: View {
+    let kind: HistoryKind
+    @AppStorage private var enabled: Bool
+
+    init(_ kind: HistoryKind) {
+        self.kind = kind
+        _enabled = AppStorage(wrappedValue: true, kind.key)
+    }
+
+    private var title: String {
+        switch kind {
+        case .command: return localized("操作")
+        case .commandResult: return localized("操作結果")
+        case .userText: return localized("ユーザー入力")
+        case .reasoning: return localized("思考中の記録")
+        }
+    }
+
+    var body: some View { Toggle(title, isOn: $enabled) }
+}
+
 private struct ShortcutSettings: View {
     @ObservedObject var shortcuts: Shortcuts
 
@@ -119,6 +140,14 @@ private struct SettingsView: View {
                 Label(localized("自動停止"), systemImage: "timer")
             } footer: {
                 Text(localized("次の指示を待つ時間が過ぎると、音声だけを止めます。"))
+            }
+
+            Section {
+                ForEach(HistoryKind.allCases, id: \.self) { HistoryToggle($0) }
+            } header: {
+                Label(localized("受付時間をリセットする履歴"), systemImage: "clock.arrow.circlepath")
+            } footer: {
+                Text(localized("選んだ履歴が増えるたびに、この Mac の残り時間が設定秒数に戻ります。自動停止しないときは「思考中の記録」をオフにしてみてください。"))
             }
 
             Section {

@@ -167,3 +167,9 @@
 "接続情報をコピーできません" = "Could not copy connection info.";
 "接続情報をコピーしました（60秒後に消去）" = "Connection info copied. The clipboard will clear in 60 seconds.";
 "ホスト名、ポート、接続キーと、取得できた有線 LAN の MAC アドレスをコピーします。接続情報は他の人に共有しないでください。" = "Copies the hostname, port, connection key and Ethernet MAC address if available. Keep this information private.";
+"操作" = "Commands";
+"操作結果" = "Command Results";
+"ユーザー入力" = "User Input";
+"思考中の記録" = "Reasoning";
+"受付時間をリセットする履歴" = "Reset Listening Time on Activity";
+"選んだ履歴が増えるたびに、この Mac の残り時間が設定秒数に戻ります。自動停止しないときは「思考中の記録」をオフにしてみてください。" = "Each new entry of a selected type restarts the timer on this Mac. If voice stays on while idle, try turning off Reasoning.";

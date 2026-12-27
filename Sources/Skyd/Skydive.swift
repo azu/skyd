@@ -2,8 +2,19 @@ import AppKit
 import ApplicationServices
 import SQLite3
 
+enum HistoryKind: String, CaseIterable {
+    case command, commandResult = "command_result", userText = "user_text", reasoning
+
+    var key: String { "resetOn.\(rawValue)" }
+
+    static func enabled(in defaults: UserDefaults) -> [Self] {
+        allCases.filter { defaults.object(forKey: $0.key) as? Bool ?? true }
+    }
+}
+
 enum History {
-    static func latest(in folder: URL) -> String? {
+    static func latest(in folder: URL, kinds: [HistoryKind]) -> String? {
+        guard !kinds.isEmpty else { return nil }
         guard let folders = try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else { return nil }
         // SQLite may still have the most recent changes in the WAL.
@@ -18,9 +29,11 @@ enum History {
         var db: OpaquePointer?
         var statement: OpaquePointer?
         defer { sqlite3_finalize(statement); sqlite3_close(db) }
+        // Only fixed enum values enter the SQL, never preference strings.
+        let names = kinds.map { "'\($0.rawValue)'" }.joined(separator: ",")
         let sql = """
         SELECT rowid, created FROM history_items
-        WHERE kind IN ('command','command_result') ORDER BY rowid DESC LIMIT 1
+        WHERE kind IN (\(names)) ORDER BY rowid DESC LIMIT 1
         """
         guard sqlite3_open_v2(file.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK,
               sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK,
@@ -133,7 +146,8 @@ final class Skydive: Driver {
         }
         let phase = indicators(app).phase
         let history = phase == .listening
-            ? History.latest(in: home.appendingPathComponent("Library/Application Support/\(bundleID)/Tasks")) : nil
+            ? History.latest(in: home.appendingPathComponent("Library/Application Support/\(bundleID)/Tasks"),
+                             kinds: HistoryKind.enabled(in: .standard)) : nil
         return (Observation(phase: phase, pid: pid, activity: history,
                             note: phase == .unverified ? localized("音声 ON   /   待機を判定できません") : ""), actions)
     }

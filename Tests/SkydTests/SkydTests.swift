@@ -162,7 +162,7 @@ private final class Fake: Driver {
     #expect(!WakePhrase.matches("something", phrase: " "))
 }
 
-@Test func historyUsesOnlyCommands() throws {
+@Test func historyActivityAtMuteDeadlineRestartsCountdown() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let task = folder.appendingPathComponent("task")
     try FileManager.default.createDirectory(at: task, withIntermediateDirectories: true)
@@ -172,13 +172,43 @@ private final class Fake: Driver {
     defer { sqlite3_close(db) }
     func run(_ sql: String) throws { try #require(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK) }
     try run("CREATE TABLE history_items (kind TEXT, created REAL)")
-    #expect(History.latest(in: folder) == nil)
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    func latest() -> String? { History.latest(in: folder, kinds: HistoryKind.enabled(in: defaults)) }
+    #expect(HistoryKind.enabled(in: defaults) == HistoryKind.allCases)
+    #expect(latest() == nil)
     try run("INSERT INTO history_items VALUES ('command', 1)")
-    let original = try #require(History.latest(in: folder))
-    try run("INSERT INTO history_items VALUES ('reasoning', 2), ('user_text', 3)")
-    #expect(History.latest(in: folder) == original)
-    try run("INSERT INTO history_items VALUES ('command_result', 4)")
-    #expect(History.latest(in: folder) != original)
+    let d = Fake()
+    let initial = try #require(latest())
+    d.value.activity = initial
+    #expect(d.monitor.run(.on).remaining == 120)
+    for kind in ["command_result", "command", "user_text", "reasoning", "reasoning"] {
+        #expect(d.advance(119).remaining == 1)
+        try run("INSERT INTO history_items VALUES ('\(kind)', 2)")
+        var fresh = d.value
+        fresh.activity = latest()
+        // The new row becomes visible only on the final check before muting.
+        d.observations = [d.value, fresh]
+        #expect(d.advance(1).remaining == 120)
+        #expect(d.actions.isEmpty)
+    }
+    try run("INSERT INTO history_items VALUES ('unrelated', 5)")
+    #expect(latest() == d.value.activity)
+    #expect(d.advance(120).sample.phase == .taskOnly)
+    #expect(d.actions == [.mute])
+
+    for kind in HistoryKind.allCases {
+        defaults.set(false, forKey: kind.key)
+        #expect(HistoryKind.enabled(in: defaults) == HistoryKind.allCases.filter { $0 != kind })
+        let before = latest()
+        try run("INSERT INTO history_items VALUES ('\(kind.rawValue)', 6)")
+        #expect(latest() == before)
+        defaults.set(true, forKey: kind.key)
+        #expect(latest() != before)
+    }
+    for kind in HistoryKind.allCases { defaults.set(false, forKey: kind.key) }
+    #expect(latest() == nil)
 }
 
 @Test func pipeRoundTrip() throws {
